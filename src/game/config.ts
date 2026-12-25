@@ -1,0 +1,196 @@
+import type { CheeseAttachConfig, ModelSlot, MouseProfile } from './types';
+
+export const EXPECTED_MODELS: Record<ModelSlot, { filename: string; paths: string[] }> = {
+  course: {
+    filename: 'MouseKitchenCourse_v2.glb',
+    paths: [
+      '/models/MouseKitchenCourse_v2.glb',
+      '/MouseKitchenCourse_v2.glb',
+      '/assets/MouseKitchenCourse_v2.glb',
+    ],
+  },
+  mouse: {
+    filename: 'HeroMouse_v2.glb',
+    paths: [
+      '/models/HeroMouse_v2.glb',
+      '/HeroMouse_v2.glb',
+      '/assets/HeroMouse_v2.glb',
+    ],
+  },
+  cheese: {
+    filename: 'Cheese_v1.glb',
+    paths: [
+      '/models/Cheese_v1.glb',
+      '/Cheese_v1.glb',
+      '/assets/Cheese_v1.glb',
+    ],
+  },
+};
+
+export const STAGE_CONFIGS = {
+  kitchen: {
+    id: 'kitchen' as const,
+    nameJa: 'キッチン',
+    subtitleJa: '巨大キッチンを駆け抜けて、ネコから逃げ切れ！',
+    filename: 'MouseKitchenCourse_v2.glb',
+    paths: [
+      '/models/MouseKitchenCourse_v2.glb',
+      '/MouseKitchenCourse_v2.glb',
+      '/assets/MouseKitchenCourse_v2.glb',
+    ],
+    bgOutbound: 0xf4e3c6,
+    bgReturn: 0xe7c59c,
+    fogDensity: 0.011,
+  },
+  living: {
+    id: 'living' as const,
+    nameJa: 'リビング',
+    subtitleJa: '家具だらけの巨大リビングを駆け抜けろ！',
+    filename: 'MouseLivingCourse.glb',
+    paths: [
+      '/models/MouseLivingCourse.glb',
+      '/MouseLivingCourse.glb',
+      '/assets/MouseLivingCourse.glb',
+    ],
+    bgOutbound: 0xece0cc,
+    bgReturn: 0xdfb48a,
+    fogDensity: 0.0085,
+  },
+  classic: {
+    id: 'classic' as const,
+    nameJa: 'ロングキッチン',
+    subtitleJa: '長大なキッチンカウンターを往復する王道レース！',
+    filename: '(内蔵コース)',
+    paths: [] as string[],
+    bgOutbound: 0xf4e3c6,
+    bgReturn: 0xe7c59c,
+    fogDensity: 0.0082,
+  },
+};
+
+/** Course geometry and timing constants (tuned for ~60s outbound + ~60s return) */
+export const COURSE_CONFIG = {
+  length: 960, // ~60s at 16 u/s
+  width: 11.4,
+  laneCount: 3,
+  laneX: [-3.2, 0, 3.2] as readonly [number, number, number],
+  wallHalfWidth: 5.5,
+  baseOutboundSpeed: 16.0,
+  baseReturnSpeed: 15.8,
+  speedRampMax: 1.18,
+  minSpeedFactor: 0.45,
+  cheeseRiverSpeedFactor: 0.56,
+  conveyorBoostFactor: 1.48,
+  conveyorHeadwindFactor: 0.68,
+  bumpSlowDuration: 0.72,
+  bumpSlowFactor: 0.42,
+  bumpCooldown: 0.95,
+  gravity: 34,
+  jumpVelocity: 14.4,
+  springVelocity: 22.8,
+  laneSwitchRate: 14.5,
+  keyMoveSpeed: 10.5,
+  dragSensitivity: 2.35,
+  speedBoostFactor: 1.62,
+  speedBoostDuration: 1.65,
+  slowTrapFactor: 0.52,
+  slowTrapDuration: 1.25,
+  turboCheeseFactor: 1.45,
+  turboCheeseDuration: 1.35,
+  playerHeight: 1.35,
+  playerRadius: 0.58,
+  cheesePedestalZ: -960,
+  startZ: 0,
+};
+
+/**
+ * Tunable overhead cheese attachment config.
+ * Adjusted easily here or live via the in-game Cheese Placement sliders
+ * so Cheese_v1.glb always rests cleanly above the ears & raised hands.
+ */
+export const DEFAULT_CHEESE_ATTACH_CONFIG: CheeseAttachConfig = {
+  offsetX: 0,
+  offsetY: 1.68,
+  offsetZ: -0.02,
+  scale: 0.86,
+  tiltX: 0.06,
+  bobAmplitude: 0.065,
+};
+
+/** Cat chase tuning */
+export const CAT_CONFIG = {
+  startGap: 24,
+  catchDistance: 2.1,
+  minSafeDistance: 26,
+  baseChaseFactor: 0.985,
+  farCatchupFactor: 1.19,
+  closeEaseFactor: 0.86,
+  lungeBoost: 1.28,
+  dangerRange: 17,
+  revealDurationSec: 2.35,
+};
+
+/** 4 mice sharing HeroMouse_v2.glb with distinct cloned material tints and AI personalities */
+export const MOUSE_PROFILES: readonly MouseProfile[] = [
+  {
+    id: 'gray',
+    nameJa: 'グレー',
+    personalityJa: 'あなた',
+    isPlayer: true,
+    tintHex: 0x8e959f,
+    earHex: 0xf1a9b0,
+    baseSpeedFactor: 1.0,
+    laneShiftSpeed: 1.0,
+    reactionDistance: 0,
+    wanderChance: 0,
+    panicBoost: 0,
+  },
+  {
+    id: 'cream',
+    nameJa: 'クリーム',
+    personalityJa: 'おっとり',
+    isPlayer: false,
+    tintHex: 0xf2dfc0,
+    earHex: 0xf2b5ac,
+    baseSpeedFactor: 0.96,
+    laneShiftSpeed: 0.78,
+    reactionDistance: 10.5,
+    wanderChance: 0.32,
+    panicBoost: 0.02,
+  },
+  {
+    id: 'brown',
+    nameJa: 'ブラウン',
+    personalityJa: 'すばしっこい',
+    isPlayer: false,
+    tintHex: 0x9b6642,
+    earHex: 0xe6a19c,
+    baseSpeedFactor: 1.035,
+    laneShiftSpeed: 1.25,
+    reactionDistance: 15.0,
+    wanderChance: 0.18,
+    panicBoost: 0.05,
+  },
+  {
+    id: 'white',
+    nameJa: 'ホワイト',
+    personalityJa: '臆病',
+    isPlayer: false,
+    tintHex: 0xf5f5f2,
+    earHex: 0xf7b6c0,
+    baseSpeedFactor: 0.985,
+    laneShiftSpeed: 1.15,
+    reactionDistance: 20.5,
+    wanderChance: 0.48,
+    panicBoost: 0.11,
+  },
+];
+
+export const MOUSE_UI_COLORS: Record<string, string> = {
+  gray: '#94a3b8',
+  cream: '#f3d8a8',
+  brown: '#b07248',
+  white: '#f8fafc',
+};
+
+export const BEST_TIME_STORAGE_KEY = 'cheese_escape_best_time_v1';
