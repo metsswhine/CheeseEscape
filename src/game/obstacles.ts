@@ -149,7 +149,7 @@ export function updateObstacles(
         const map = obs.scrollMat?.map;
         if (map && !scrolledBoostMaps.has(map)) {
           scrolledBoostMaps.add(map);
-          map.offset.y -= dt * (isReturn ? -3.4 : 3.2);
+          map.offset.y -= dt * (isReturn ? 3.4 : 3.2);
         }
         break;
       }

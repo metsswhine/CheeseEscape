@@ -1853,8 +1853,8 @@ export function switchCourseVisualPhase(
       obs.scrollMat.map = nextTex;
       obs.scrollMat.needsUpdate = true;
     } else if (obs.kind === 'speedBoost' && obs.scrollMat) {
-      // Visually rotate pad 180° around Y so arrows physically point BACKWARD (opposing return runner)!
-      obs.mesh.rotation.y = isReturn ? Math.PI : 0;
+      // Keep pad oriented toward -Z on return so red arrows point opposite the +Z return runner (reverse slow trap!)
+      obs.mesh.rotation.y = 0;
       const rimMat = obs.mesh.userData.rimMat as THREE.MeshStandardMaterial | undefined;
       if (rimMat) {
         rimMat.color.setHex(isReturn ? 0xff4d4d : 0xffd043);
