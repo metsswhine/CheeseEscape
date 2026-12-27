@@ -409,7 +409,16 @@ export class CheeseEscapeEngine {
   }
 
   private rebuildStageCourse(): void {
-    if (this.stageId === 'classic' || this.stageId === 'attic') {
+    if (
+      this.stageId === 'classic' ||
+      this.stageId === 'attic' ||
+      this.stageId === 'kids' ||
+      this.stageId === 'storage' ||
+      this.stageId === 'matsuri' ||
+      this.stageId === 'bathroom' ||
+      this.stageId === 'graveyard' ||
+      this.stageId === 'supermarket'
+    ) {
       this.coursePivot.remove(this.course.group);
       this.course.dispose();
       this.course = buildKitchenCourse(null, this.textures, this.stageId);
@@ -589,8 +598,39 @@ export class CheeseEscapeEngine {
     (this.scene.background as THREE.Color).setHex(st.bgOutbound);
     this.fog.color.setHex(st.bgOutbound);
     this.fog.density = st.fogDensity;
-    this.keyLight.color.setHex(this.stageId === 'attic' ? 0xffe2ad : 0xfff1d6);
-    this.keyLight.intensity = this.stageId === 'attic' ? 2.35 : 2.15;
+    this.keyLight.color.setHex(
+      this.stageId === 'attic'
+        ? 0xffe2ad
+        : this.stageId === 'kids'
+          ? 0xfff6e0
+          : this.stageId === 'storage'
+            ? 0xf0ece2
+            : this.stageId === 'matsuri'
+              ? 0xffd291
+              : this.stageId === 'bathroom'
+                ? 0xffffff
+                : this.stageId === 'graveyard'
+                  ? 0xbfd0f2
+                  : this.stageId === 'supermarket'
+                    ? 0xffffff
+                    : 0xfff1d6,
+    );
+    this.keyLight.intensity =
+      this.stageId === 'attic'
+        ? 2.35
+        : this.stageId === 'storage'
+          ? 2.4
+          : this.stageId === 'kids'
+            ? 2.25
+            : this.stageId === 'matsuri'
+              ? 2.35
+              : this.stageId === 'bathroom'
+                ? 2.25
+                : this.stageId === 'graveyard'
+                  ? 2.1
+                  : this.stageId === 'supermarket'
+                    ? 2.3
+                    : 2.15;
 
     const lanes = [1, 0, 2, 1];
     const zOffsets = [0, -1.6, -1.3, -2.8];
@@ -643,8 +683,39 @@ export class CheeseEscapeEngine {
     (this.scene.background as THREE.Color).setHex(st.bgOutbound);
     this.fog.color.setHex(st.bgOutbound);
     this.fog.density = st.fogDensity;
-    this.keyLight.color.setHex(this.stageId === 'attic' ? 0xffe2ad : 0xfff1d6);
-    this.keyLight.intensity = this.stageId === 'attic' ? 2.35 : 2.15;
+    this.keyLight.color.setHex(
+      this.stageId === 'attic'
+        ? 0xffe2ad
+        : this.stageId === 'kids'
+          ? 0xfff6e0
+          : this.stageId === 'storage'
+            ? 0xf0ece2
+            : this.stageId === 'matsuri'
+              ? 0xffd291
+              : this.stageId === 'bathroom'
+                ? 0xffffff
+                : this.stageId === 'graveyard'
+                  ? 0xbfd0f2
+                  : this.stageId === 'supermarket'
+                    ? 0xffffff
+                    : 0xfff1d6,
+    );
+    this.keyLight.intensity =
+      this.stageId === 'attic'
+        ? 2.35
+        : this.stageId === 'storage'
+          ? 2.4
+          : this.stageId === 'kids'
+            ? 2.25
+            : this.stageId === 'matsuri'
+              ? 2.35
+              : this.stageId === 'bathroom'
+                ? 2.25
+                : this.stageId === 'graveyard'
+                  ? 2.1
+                  : this.stageId === 'supermarket'
+                    ? 2.3
+                    : 2.15;
 
     this.runElapsedSec = 0;
     this.outboundSec = 0;
@@ -849,8 +920,27 @@ export class CheeseEscapeEngine {
     (this.scene.background as THREE.Color).setHex(st.bgReturn);
     this.fog.color.setHex(st.bgReturn);
     this.fog.density = st.fogDensity * 1.12;
-    this.keyLight.color.setHex(0xffd2a0);
-    this.keyLight.intensity = 1.95;
+    this.keyLight.color.setHex(
+      this.stageId === 'matsuri'
+        ? 0xffbf75
+        : this.stageId === 'bathroom'
+          ? 0xe6f0f5
+          : this.stageId === 'graveyard'
+            ? 0xdba8d8
+            : this.stageId === 'supermarket'
+              ? 0xfff0dd
+              : 0xffd2a0,
+    );
+    this.keyLight.intensity =
+      this.stageId === 'matsuri'
+        ? 2.15
+        : this.stageId === 'bathroom'
+          ? 2.0
+          : this.stageId === 'graveyard'
+            ? 2.0
+            : this.stageId === 'supermarket'
+              ? 2.1
+              : 1.95;
 
     this.sound.playCatAppear();
     this.sound.setBgmMode('tension');
@@ -906,6 +996,14 @@ export class CheeseEscapeEngine {
       this.course.glbGrandCheese.rotation.y = this.elapsedTotal * 0.55;
     }
     updateObstacles(this.course.obstacles, this.elapsedTotal, dt, this.phase === 'return');
+    this.course.updateStageEffects?.(
+      rawDt,
+      this.phase === 'return',
+      this.player.progress,
+      this.player.z,
+      this.gameState === 'clear',
+      () => this.sound.playFirework(),
+    );
     this.updateParticles(dt);
 
     // Animate & check pickup for Golden Coin / Golden Cheese on return leg
@@ -1495,14 +1593,36 @@ export class CheeseEscapeEngine {
       eaten: m.eaten,
     }));
 
+    const isBuiltinStage =
+      this.stageId === 'classic' ||
+      this.stageId === 'attic' ||
+      this.stageId === 'kids' ||
+      this.stageId === 'storage' ||
+      this.stageId === 'matsuri' ||
+      this.stageId === 'bathroom' ||
+      this.stageId === 'graveyard' ||
+      this.stageId === 'supermarket';
     const builtinCourseInspection = {
       slot: 'course' as ModelSlot,
-      expectedFilename: STAGE_CONFIGS[this.stageId === 'attic' ? 'attic' : 'classic'].filename,
+      expectedFilename: '(内蔵コース)',
       status: 'loaded' as const,
-      sourceLabel: this.stageId === 'attic' ? '内蔵屋根裏コース' : '内蔵ホールウェイコース',
+      sourceLabel:
+        this.stageId === 'attic'
+          ? '内蔵屋根裏コース'
+          : this.stageId === 'kids'
+            ? '内蔵子ども部屋コース'
+            : this.stageId === 'storage'
+              ? '内蔵物置コース'
+              : this.stageId === 'matsuri'
+                ? '内蔵夏祭りコース'
+                : this.stageId === 'bathroom'
+                  ? '内蔵巨大バスルームコース'
+                  : this.stageId === 'graveyard'
+                    ? '内蔵ネズミの墓場コース'
+                    : this.stageId === 'supermarket'
+                      ? '内蔵スーパーマーケットコース'
+                      : '内蔵ホールウェイコース',
     };
-
-    const isBuiltinStage = this.stageId === 'classic' || this.stageId === 'attic';
     const models = this.glbAssets
       ? {
           ...this.glbAssets.inspections,

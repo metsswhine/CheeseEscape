@@ -10,7 +10,18 @@ export type GameState =
 
 export type MouseId = 'gray' | 'cream' | 'brown' | 'white';
 
-export type StageId = 'kitchen' | 'living' | 'classic' | 'kitchen2' | 'attic';
+export type StageId =
+  | 'kitchen'
+  | 'living'
+  | 'classic'
+  | 'kitchen2'
+  | 'attic'
+  | 'kids'
+  | 'storage'
+  | 'matsuri'
+  | 'bathroom'
+  | 'graveyard'
+  | 'supermarket';
 
 export type ObstacleKind =
   | 'spoon'

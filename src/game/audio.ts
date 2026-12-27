@@ -120,6 +120,11 @@ export class SoundEngine {
     this.playTone(210, 150, 0.16, 'sine', 0.14);
   }
 
+  public playFirework(): void {
+    this.playTone(135, 42, 0.34, 'sine', 0.14);
+    this.playNoiseBurst(0.32, 1650 + Math.random() * 900, 0.09);
+  }
+
   public playFanGust(): void {
     this.playNoiseBurst(0.22, 1100, 0.08);
   }

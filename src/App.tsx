@@ -94,6 +94,12 @@ export default function App() {
     if (cur === 'living') return 'classic';
     if (cur === 'classic') return hud.kitchen2CourseReady ? 'kitchen2' : 'attic';
     if (cur === 'kitchen2') return 'attic';
+    if (cur === 'attic') return 'kids';
+    if (cur === 'kids') return 'storage';
+    if (cur === 'storage') return 'matsuri';
+    if (cur === 'matsuri') return 'bathroom';
+    if (cur === 'bathroom') return 'graveyard';
+    if (cur === 'graveyard') return 'supermarket';
     return 'kitchen';
   };
   const handleNextStage = () => {
@@ -158,8 +164,22 @@ export default function App() {
             </p>
 
             {/* Stage Selector */}
-            <div className="pointer-events-auto mt-4 grid grid-cols-2 gap-2 max-w-sm mx-auto">
-              {(['kitchen', 'living', 'classic', 'kitchen2', 'attic'] as StageId[]).map((sid) => {
+            <div className="pointer-events-auto mt-3 grid grid-cols-2 gap-1.5 max-w-md mx-auto max-h-[34vh] overflow-y-auto pr-0.5">
+              {(
+                [
+                  'kitchen',
+                  'living',
+                  'classic',
+                  'kitchen2',
+                  'attic',
+                  'kids',
+                  'storage',
+                  'matsuri',
+                  'bathroom',
+                  'graveyard',
+                  'supermarket',
+                ] as StageId[]
+              ).map((sid) => {
                 const active = hud.stageId === sid;
                 const ready =
                   sid === 'living'
@@ -176,15 +196,27 @@ export default function App() {
                         ? 'STAGE 3 · ホールウェイ'
                         : sid === 'kitchen2'
                           ? 'STAGE 4 · キッチン2'
-                          : 'STAGE 5 · 屋根裏';
+                          : sid === 'attic'
+                            ? 'STAGE 5 · 屋根裏'
+                            : sid === 'kids'
+                              ? 'STAGE 6 · 子ども部屋'
+                              : sid === 'storage'
+                                ? 'STAGE 7 · 物置'
+                                : sid === 'matsuri'
+                                  ? 'STAGE 8 · 夏祭り'
+                                  : sid === 'bathroom'
+                                    ? 'STAGE 9 · バスルーム'
+                                    : sid === 'graveyard'
+                                      ? 'STAGE 10 · ネズミの墓場'
+                                      : 'STAGE 11 · スーパーマーケット';
                 return (
                   <button
                     key={sid}
                     type="button"
                     disabled={!ready}
                     onClick={() => handleSelectStage(sid)}
-                    className={`game-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-black transition-all border whitespace-nowrap ${
-                      sid === 'attic' ? 'col-span-2' : ''
+                    className={`game-btn rounded-xl px-2 py-1.5 text-[11px] sm:text-xs font-black transition-all border whitespace-nowrap ${
+                      sid === 'supermarket' ? 'col-span-2' : ''
                     } ${
                       active
                         ? 'bg-[#ffd043] text-[#23160a] border-[#fff3c2] shadow-[0_3px_0_#a36800]'
@@ -351,7 +383,19 @@ export default function App() {
                       ? 'STAGE 4 キッチン2へ！'
                       : getNextStage(hud.stageId) === 'attic'
                         ? 'STAGE 5 屋根裏へ！'
-                        : 'STAGE 1 キッチンへ！'}
+                        : getNextStage(hud.stageId) === 'kids'
+                          ? 'STAGE 6 子ども部屋へ！'
+                          : getNextStage(hud.stageId) === 'storage'
+                            ? 'STAGE 7 物置へ！'
+                            : getNextStage(hud.stageId) === 'matsuri'
+                              ? 'STAGE 8 夏祭りへ！'
+                              : getNextStage(hud.stageId) === 'bathroom'
+                                ? 'STAGE 9 巨大バスルームへ！'
+                                : getNextStage(hud.stageId) === 'graveyard'
+                                  ? 'STAGE 10 ネズミの墓場へ！'
+                                  : getNextStage(hud.stageId) === 'supermarket'
+                                    ? 'STAGE 11 スーパーマーケットへ！'
+                                    : 'STAGE 1 キッチンへ！'}
               </button>
               <button
                 type="button"

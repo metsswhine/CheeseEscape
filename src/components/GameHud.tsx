@@ -138,7 +138,13 @@ export function GameHud({
                     hud.statusTag === '減速トラップ！' ||
                     hud.statusTag === 'ぶつかった！' ||
                     hud.statusTag === '逆走コンベア' ||
-                    hud.statusTag === 'クモの巣！'
+                    hud.statusTag === 'クモの巣！' ||
+                    hud.statusTag === 'ペタペタスライム！' ||
+                    hud.statusTag === 'オイルだまり！' ||
+                    hud.statusTag === '金魚すくい！' ||
+                    hud.statusTag === '泡のおふろ！' ||
+                    hud.statusTag === '呪いのぬかるみ！' ||
+                    hud.statusTag === 'こぼれたジュース！'
                       ? 'text-[#ff7b61]'
                       : hud.boostActive
                         ? 'text-[#ffd54a]'

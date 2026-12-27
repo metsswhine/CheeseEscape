@@ -14,6 +14,18 @@ export interface ProceduralTextureSet {
   atticWood: THREE.CanvasTexture;
   cobweb: THREE.CanvasTexture;
   atticWebMat: THREE.CanvasTexture;
+  kidsMat: THREE.CanvasTexture;
+  kidsSlime: THREE.CanvasTexture;
+  storageConcrete: THREE.CanvasTexture;
+  storageOil: THREE.CanvasTexture;
+  matsuriStone: THREE.CanvasTexture;
+  matsuriWater: THREE.CanvasTexture;
+  bathroomTile: THREE.CanvasTexture;
+  bathroomFoam: THREE.CanvasTexture;
+  graveStone: THREE.CanvasTexture;
+  graveMire: THREE.CanvasTexture;
+  marketFloor: THREE.CanvasTexture;
+  marketSpill: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -391,6 +403,321 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
   drawWebPatch(360, 340, 170, 10);
   const atticWebMat = finalizeTexture(wmCanvas, renderer, true, 1.2, 1.8);
 
+  // 12. Pastel Foam Interlocking Playmat Tiles (Kids' Room floor)
+  const kmCanvas = document.createElement('canvas');
+  kmCanvas.width = 512;
+  kmCanvas.height = 512;
+  const km = kmCanvas.getContext('2d')!;
+  const tilePalette = ['#ffe4a3', '#b8e8d8', '#bdddf7', '#ffc8c2'];
+  for (let ry = 0; ry < 2; ry++) {
+    for (let rx = 0; rx < 2; rx++) {
+      km.fillStyle = tilePalette[(ry * 2 + rx) % tilePalette.length];
+      km.fillRect(rx * 256, ry * 256, 256, 256);
+      // Soft inner bevel & subtle foam dot texture
+      km.strokeStyle = 'rgba(255,255,255,0.42)';
+      km.lineWidth = 6;
+      km.strokeRect(rx * 256 + 6, ry * 256 + 6, 244, 244);
+      km.fillStyle = 'rgba(90,72,58,0.06)';
+      for (let dy = 24; dy < 248; dy += 28) {
+        for (let dx = 24; dx < 248; dx += 28) {
+          km.fillRect(rx * 256 + dx, ry * 256 + dy, 4, 4);
+        }
+      }
+      // Dark seam border
+      km.strokeStyle = 'rgba(110,92,76,0.28)';
+      km.lineWidth = 5;
+      km.strokeRect(rx * 256 + 2, ry * 256 + 2, 252, 252);
+    }
+  }
+  const kidsMat = finalizeTexture(kmCanvas, renderer, true, 1.5, 22);
+
+  // 13. Glossy Spilled Paint / Slime Puddle (Kids' Room slow zone)
+  const ksCanvas = document.createElement('canvas');
+  ksCanvas.width = 512;
+  ksCanvas.height = 512;
+  const ks = ksCanvas.getContext('2d')!;
+  const ksGrad = ks.createLinearGradient(0, 0, 512, 512);
+  ksGrad.addColorStop(0, '#ff6ea8');
+  ksGrad.addColorStop(0.5, '#68d5d0');
+  ksGrad.addColorStop(1, '#ffd15c');
+  ks.fillStyle = ksGrad;
+  ks.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 16; i++) {
+    const bx = ((i * 89) % 440) + 36;
+    const by = ((i * 131) % 440) + 36;
+    const br = 14 + (i % 4) * 8;
+    ks.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(255,112,166,0.32)';
+    ks.beginPath();
+    ks.arc(bx, by, br, 0, Math.PI * 2);
+    ks.fill();
+  }
+  const kidsSlime = finalizeTexture(ksCanvas, renderer, true, 1.2, 1.5);
+
+  // 14. Weathered Concrete Shed Floor with subtle oil speckles & yellow safety stripes
+  const scCanvas = document.createElement('canvas');
+  scCanvas.width = 512;
+  scCanvas.height = 512;
+  const sc = scCanvas.getContext('2d')!;
+  sc.fillStyle = '#6c7379';
+  sc.fillRect(0, 0, 512, 512);
+  // Subtle aggregate speckles
+  for (let i = 0; i < 320; i++) {
+    const sx = (i * 73 + 17) % 512;
+    const sy = (i * 149 + 41) % 512;
+    const sz = 2 + (i % 4);
+    sc.fillStyle = i % 3 === 0 ? 'rgba(42,46,50,0.35)' : 'rgba(182,188,194,0.22)';
+    sc.fillRect(sx, sy, sz, sz);
+  }
+  // Expansion joint grid
+  sc.strokeStyle = 'rgba(34,38,42,0.52)';
+  sc.lineWidth = 5;
+  sc.strokeRect(2, 2, 508, 508);
+  sc.beginPath();
+  sc.moveTo(0, 256);
+  sc.lineTo(512, 256);
+  sc.stroke();
+  // Hairline crack
+  sc.strokeStyle = 'rgba(30,34,38,0.42)';
+  sc.lineWidth = 2;
+  sc.beginPath();
+  sc.moveTo(110, 80);
+  sc.lineTo(148, 134);
+  sc.lineTo(132, 198);
+  sc.lineTo(164, 240);
+  sc.stroke();
+  // Painted yellow edge lines inside slab
+  sc.fillStyle = '#d9a928';
+  sc.fillRect(10, 0, 14, 512);
+  sc.fillRect(488, 0, 14, 512);
+  const storageConcrete = finalizeTexture(scCanvas, renderer, true, 1, 20);
+
+  // 15. Dark Iridescent Oil / Grease Slick (Storage Room slow zone)
+  const soCanvas = document.createElement('canvas');
+  soCanvas.width = 512;
+  soCanvas.height = 512;
+  const so = soCanvas.getContext('2d')!;
+  so.fillStyle = '#1b1e22';
+  so.fillRect(0, 0, 512, 512);
+  const rainbow = ['rgba(80,170,210,0.26)', 'rgba(148,88,196,0.24)', 'rgba(72,188,136,0.24)', 'rgba(218,162,72,0.18)'];
+  for (let i = 0; i < 12; i++) {
+    so.strokeStyle = rainbow[i % rainbow.length];
+    so.lineWidth = 18 + (i % 3) * 10;
+    so.beginPath();
+    const y0 = (i * 44) % 512;
+    so.moveTo(0, y0);
+    so.bezierCurveTo(170, y0 + 36, 340, y0 - 36, 512, y0);
+    so.stroke();
+  }
+  const storageOil = finalizeTexture(soCanvas, renderer, true, 1.2, 1.5);
+
+  // 16. Shrine Cobblestone Path (Summer Festival)
+  const msCanvas = document.createElement('canvas');
+  msCanvas.width = 512;
+  msCanvas.height = 512;
+  const ms = msCanvas.getContext('2d')!;
+  ms.fillStyle = '#3a3734';
+  ms.fillRect(0, 0, 512, 512);
+  const stoneTones = ['#78726c', '#6e6863', '#817b74', '#66605a'];
+  for (let row = 0; row < 4; row++) {
+    const off = row % 2 === 0 ? 0 : 64;
+    for (let col = -1; col < 5; col++) {
+      ms.fillStyle = stoneTones[(row * 3 + col + 4) % stoneTones.length];
+      ms.fillRect(col * 128 + off + 6, row * 128 + 6, 116, 116);
+      ms.strokeStyle = 'rgba(255,244,225,0.12)';
+      ms.lineWidth = 4;
+      ms.strokeRect(col * 128 + off + 10, row * 128 + 10, 108, 108);
+    }
+  }
+  // Subtle warm lantern-lit edge trim
+  ms.fillStyle = '#a33b2e';
+  ms.fillRect(0, 0, 16, 512);
+  ms.fillRect(496, 0, 16, 512);
+  const matsuriStone = finalizeTexture(msCanvas, renderer, true, 1, 20);
+
+  // 17. Goldfish-Scooping Water Basin (Summer Festival slow zone)
+  const mwCanvas = document.createElement('canvas');
+  mwCanvas.width = 512;
+  mwCanvas.height = 512;
+  const mw = mwCanvas.getContext('2d')!;
+  const mwGrad = mw.createLinearGradient(0, 0, 512, 512);
+  mwGrad.addColorStop(0, '#1f6f9f');
+  mwGrad.addColorStop(0.5, '#2fa3c9');
+  mwGrad.addColorStop(1, '#1c5f8a');
+  mw.fillStyle = mwGrad;
+  mw.fillRect(0, 0, 512, 512);
+  // Shimmering water ripples
+  mw.strokeStyle = 'rgba(210,248,255,0.34)';
+  mw.lineWidth = 4;
+  for (let i = 0; i < 10; i++) {
+    const rx = ((i * 97) % 420) + 46;
+    const ry = ((i * 139) % 420) + 46;
+    mw.beginPath();
+    mw.arc(rx, ry, 24 + (i % 3) * 14, 0, Math.PI * 2);
+    mw.stroke();
+  }
+  // Cute tiny orange goldfish silhouettes swimming underneath
+  for (let f = 0; f < 9; f++) {
+    const fx = ((f * 113) % 420) + 46;
+    const fy = ((f * 179) % 420) + 46;
+    mw.fillStyle = f % 3 === 0 ? '#ff4d2e' : f % 3 === 1 ? '#ff9f1c' : '#fff5e0';
+    mw.beginPath();
+    mw.ellipse(fx, fy, 16, 8, f * 0.8, 0, Math.PI * 2);
+    mw.fill();
+  }
+  const matsuriWater = finalizeTexture(mwCanvas, renderer, true, 1.2, 1.5);
+
+  // 18. Sparkling Mint-White Ceramic Mosaic Tile (Giant Bathroom)
+  const btCanvas = document.createElement('canvas');
+  btCanvas.width = 512;
+  btCanvas.height = 512;
+  const bt = btCanvas.getContext('2d')!;
+  bt.fillStyle = '#c8dede';
+  bt.fillRect(0, 0, 512, 512);
+  const btColors = ['#f6fcfc', '#e0f4f4', '#cdeced', '#f0fafa'];
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      bt.fillStyle = btColors[(r + c) % btColors.length];
+      bt.fillRect(c * 128 + 5, r * 128 + 5, 118, 118);
+      bt.strokeStyle = 'rgba(255,255,255,0.65)';
+      bt.lineWidth = 3;
+      bt.strokeRect(c * 128 + 8, r * 128 + 8, 112, 112);
+    }
+  }
+  const bathroomTile = finalizeTexture(btCanvas, renderer, true, 1.5, 22);
+
+  // 19. Soapy Bubble Foam Bath Puddle (Giant Bathroom slow zone)
+  const bfCanvas = document.createElement('canvas');
+  bfCanvas.width = 512;
+  bfCanvas.height = 512;
+  const bf = bfCanvas.getContext('2d')!;
+  bf.fillStyle = '#7ad1df';
+  bf.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 42; i++) {
+    const bx = ((i * 79) % 480) + 16;
+    const by = ((i * 127) % 480) + 16;
+    const br = 18 + (i % 5) * 10;
+    const g = bf.createRadialGradient(bx - br * 0.25, by - br * 0.25, 2, bx, by, br);
+    g.addColorStop(0, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.75, 'rgba(225,248,255,0.68)');
+    g.addColorStop(1, 'rgba(130,210,235,0.1)');
+    bf.fillStyle = g;
+    bf.beginPath();
+    bf.arc(bx, by, br, 0, Math.PI * 2);
+    bf.fill();
+  }
+  const bathroomFoam = finalizeTexture(bfCanvas, renderer, true, 1.2, 1.5);
+
+  // 20. Mossy Cracked Graveyard Cobblestone (Mouse Graveyard)
+  const gsCanvas = document.createElement('canvas');
+  gsCanvas.width = 512;
+  gsCanvas.height = 512;
+  const gs = gsCanvas.getContext('2d')!;
+  gs.fillStyle = '#1b1d22';
+  gs.fillRect(0, 0, 512, 512);
+  const gsTones = ['#383d46', '#2e333c', '#3c4248', '#2f3a36', '#43454e'];
+  for (let row = 0; row < 8; row++) {
+    const offset = row % 2 === 0 ? 0 : 32;
+    for (let col = -1; col < 9; col++) {
+      const x = col * 64 + offset;
+      const y = row * 64;
+      gs.fillStyle = gsTones[(row * 5 + col + 10) % gsTones.length];
+      gs.fillRect(x + 3, y + 3, 58, 58);
+      // Eerie mossy crevice accents
+      if ((row + col * 3) % 4 === 0) {
+        gs.fillStyle = 'rgba(72, 112, 74, 0.36)';
+        gs.fillRect(x + 2, y + 54, 52, 8);
+      }
+      // Subtle crack line
+      if ((row * 3 + col) % 5 === 0) {
+        gs.strokeStyle = 'rgba(14, 14, 18, 0.65)';
+        gs.lineWidth = 2;
+        gs.beginPath();
+        gs.moveTo(x + 12, y + 12);
+        gs.lineTo(x + 32, y + 34);
+        gs.lineTo(x + 48, y + 48);
+        gs.stroke();
+      }
+    }
+  }
+  const graveStone = finalizeTexture(gsCanvas, renderer, true, 1.5, 22);
+
+  // 21. Cursed Eerie Mire Puddle (Mouse Graveyard slow zone)
+  const gmCanvas = document.createElement('canvas');
+  gmCanvas.width = 512;
+  gmCanvas.height = 512;
+  const gm = gmCanvas.getContext('2d')!;
+  const gmGrad = gm.createLinearGradient(0, 0, 512, 512);
+  gmGrad.addColorStop(0, '#1e3a28');
+  gmGrad.addColorStop(0.5, '#2b5438');
+  gmGrad.addColorStop(1, '#1a2c2e');
+  gm.fillStyle = gmGrad;
+  gm.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 22; i++) {
+    const bx = ((i * 89) % 460) + 26;
+    const by = ((i * 131) % 460) + 26;
+    const br = 12 + (i % 4) * 11;
+    const g = gm.createRadialGradient(bx, by, 2, bx, by, br);
+    g.addColorStop(0, 'rgba(162, 255, 138, 0.55)');
+    g.addColorStop(0.6, 'rgba(72, 168, 96, 0.3)');
+    g.addColorStop(1, 'rgba(20, 48, 30, 0)');
+    gm.fillStyle = g;
+    gm.beginPath();
+    gm.arc(bx, by, br, 0, Math.PI * 2);
+    gm.fill();
+  }
+  const graveMire = finalizeTexture(gmCanvas, renderer, true, 1.2, 1.5);
+
+  // 22. Glossy Supermarket Linoleum Floor
+  const mfCanvas = document.createElement('canvas');
+  mfCanvas.width = 512;
+  mfCanvas.height = 512;
+  const mf = mfCanvas.getContext('2d')!;
+  mf.fillStyle = '#dde3e8';
+  mf.fillRect(0, 0, 512, 512);
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      mf.fillStyle = (r + c) % 2 === 0 ? '#f4f6f8' : '#e4eaee';
+      mf.fillRect(c * 128 + 2, r * 128 + 2, 124, 124);
+      // Light terrazzo speckles
+      for (let s = 0; s < 14; s++) {
+        mf.fillStyle = s % 2 === 0 ? 'rgba(130, 148, 162, 0.25)' : 'rgba(255, 255, 255, 0.45)';
+        const sx = c * 128 + ((s * 37 + r * 19) % 114) + 7;
+        const sy = r * 128 + ((s * 59 + c * 23) % 114) + 7;
+        mf.fillRect(sx, sy, 4, 4);
+      }
+    }
+  }
+  // Subtle crisp red/teal supermarket aisle accent stripes along edges
+  mf.fillStyle = '#e25a4d';
+  mf.fillRect(0, 0, 14, 512);
+  mf.fillRect(498, 0, 14, 512);
+  const marketFloor = finalizeTexture(mfCanvas, renderer, true, 1.0, 20);
+
+  // 23. Sticky Spilled Juice Puddle (Supermarket slow zone)
+  const mkSpillCanvas = document.createElement('canvas');
+  mkSpillCanvas.width = 512;
+  mkSpillCanvas.height = 512;
+  const mks = mkSpillCanvas.getContext('2d')!;
+  mks.fillStyle = '#e86f1c';
+  mks.fillRect(0, 0, 512, 512);
+  const mksGrad = mks.createRadialGradient(256, 256, 24, 256, 256, 290);
+  mksGrad.addColorStop(0, '#ffa929');
+  mksGrad.addColorStop(0.65, '#f07119');
+  mksGrad.addColorStop(1, '#c94c14');
+  mks.fillStyle = mksGrad;
+  mks.fillRect(0, 0, 512, 512);
+  // Glossy specular pool droplets
+  for (let i = 0; i < 18; i++) {
+    const dx = ((i * 97) % 440) + 36;
+    const dy = ((i * 151) % 440) + 36;
+    const dr = 14 + (i % 4) * 9;
+    mks.fillStyle = 'rgba(255, 240, 200, 0.34)';
+    mks.beginPath();
+    mks.ellipse(dx, dy, dr, dr * 0.55, 0.3, 0, Math.PI * 2);
+    mks.fill();
+  }
+  const marketSpill = finalizeTexture(mkSpillCanvas, renderer, true, 1.2, 1.5);
+
   return {
     woodCounter,
     woodBump,
@@ -405,6 +732,18 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
     atticWood,
     cobweb,
     atticWebMat,
+    kidsMat,
+    kidsSlime,
+    storageConcrete,
+    storageOil,
+    matsuriStone,
+    matsuriWater,
+    bathroomTile,
+    bathroomFoam,
+    graveStone,
+    graveMire,
+    marketFloor,
+    marketSpill,
     dispose: () => {
       woodCounter.dispose();
       woodBump.dispose();
@@ -419,6 +758,18 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
       atticWood.dispose();
       cobweb.dispose();
       atticWebMat.dispose();
+      kidsMat.dispose();
+      kidsSlime.dispose();
+      storageConcrete.dispose();
+      storageOil.dispose();
+      matsuriStone.dispose();
+      matsuriWater.dispose();
+      bathroomTile.dispose();
+      bathroomFoam.dispose();
+      graveStone.dispose();
+      graveMire.dispose();
+      marketFloor.dispose();
+      marketSpill.dispose();
     },
   };
 }
