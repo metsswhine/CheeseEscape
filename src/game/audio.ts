@@ -135,6 +135,15 @@ export class SoundEngine {
     this.playTone(990, 1320, 0.16, 'sine', 0.18, 0.055);
   }
 
+  public playGoldenCollect(): void {
+    // Bright shimmering golden chime arpeggio
+    const notes = [880, 1174.66, 1396.91, 1760];
+    notes.forEach((n, idx) => {
+      this.playTone(n, n * 1.01, 0.28, 'sine', 0.2, idx * 0.055);
+      this.playTone(n * 0.5, n * 0.5, 0.22, 'triangle', 0.1, idx * 0.055);
+    });
+  }
+
   public playSlowTrap(): void {
     this.playTone(280, 105, 0.28, 'sawtooth', 0.18, 0);
     this.playTone(190, 82, 0.26, 'triangle', 0.16, 0.05);
@@ -159,11 +168,18 @@ export class SoundEngine {
   }
 
   public playCatAppear(): void {
-    // Comical dramatic giant cat yowl + low brass boom
-    this.playTone(130, 52, 0.72, 'sawtooth', 0.3);
-    this.playTone(620, 880, 0.2, 'sawtooth', 0.18, 0.06);
-    this.playTone(880, 290, 0.56, 'sawtooth', 0.22, 0.26);
-    this.playNoiseBurst(0.35, 920, 0.12);
+    // Ominous low black cat growl + yowl boom
+    this.playTone(110, 44, 0.78, 'sawtooth', 0.32);
+    this.playTone(580, 820, 0.2, 'sawtooth', 0.16, 0.06);
+    this.playTone(820, 240, 0.6, 'sawtooth', 0.22, 0.26);
+    this.playNoiseBurst(0.38, 860, 0.14);
+  }
+
+  public playCatChomp(): void {
+    // Sharp snap + gulp
+    this.playNoiseBurst(0.14, 1300, 0.28);
+    this.playTone(220, 62, 0.18, 'sawtooth', 0.3, 0);
+    this.playTone(140, 52, 0.22, 'triangle', 0.24, 0.12);
   }
 
   public playHeartbeat(intensity: number): void {

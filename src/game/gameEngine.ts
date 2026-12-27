@@ -88,6 +88,7 @@ export class CheeseEscapeEngine {
   private particles: Particle[] = [];
   private readonly _dummy = new THREE.Object3D();
   private readonly _catPosScratch = new THREE.Vector3();
+  private readonly _mouthPosScratch = new THREE.Vector3();
 
   // Loop & lifecycle
   private frameId = 0;
@@ -119,6 +120,16 @@ export class CheeseEscapeEngine {
   private finalRank = 1;
   private caughtDistanceLeft = 0;
   private cheeseConfig: CheeseAttachConfig = { ...DEFAULT_CHEESE_ATTACH_CONFIG };
+  private timeScale = 1.0;
+
+  // Return-leg random rare collectibles (1 Golden Coin + 1 Golden Cheese per run)
+  private goldenCoinGroup!: THREE.Group;
+  private goldenCheeseGroup!: THREE.Group;
+  private goldenDisposables: Array<THREE.BufferGeometry | THREE.Material> = [];
+  private collectedGoldenCoin = false;
+  private collectedGoldenCheese = false;
+  private goldenCoinPos = { x: 0, z: -20 };
+  private goldenCheesePos = { x: 0, z: -30 };
 
   constructor(container: HTMLElement, onHudUpdate: (snapshot: HudSnapshot) => void) {
     this.container = container;
@@ -204,6 +215,9 @@ export class CheeseEscapeEngine {
     this.cat = new CatChaser(this.textures.contactShadow);
     this.scene.add(this.cat.root);
 
+    // Return-leg rare collectibles: 1 Golden Coin + 1 Golden Cheese
+    this.initGoldenItems();
+
     // Instanced particle bursts (sparkles, spring rings, confetti)
     const maxParticles = 120;
     const pGeo = new THREE.OctahedronGeometry(0.18, 0);
@@ -254,6 +268,127 @@ export class CheeseEscapeEngine {
     this.scheduleNextFrame();
   }
 
+  private initGoldenItems(): void {
+    const trackDisp = <T extends THREE.BufferGeometry | THREE.Material>(obj: T): T => {
+      this.goldenDisposables.push(obj);
+      return obj;
+    };
+
+    const goldMat = trackDisp(
+      new THREE.MeshStandardMaterial({
+        color: 0xffd740,
+        emissive: 0xd98a00,
+        emissiveIntensity: 0.45,
+        roughness: 0.16,
+        metalness: 0.94,
+      }),
+    );
+    const rimMat = trackDisp(
+      new THREE.MeshStandardMaterial({
+        color: 0xffe885,
+        emissive: 0xffb300,
+        emissiveIntensity: 0.35,
+        roughness: 0.22,
+        metalness: 0.92,
+      }),
+    );
+    const haloMat = trackDisp(
+      new THREE.MeshBasicMaterial({
+        color: 0xffe45c,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.65,
+      }),
+    );
+
+    // 1. Radiant upright Golden Coin
+    this.goldenCoinGroup = new THREE.Group();
+    this.goldenCoinGroup.name = 'golden_coin_collectible';
+    this.goldenCoinGroup.visible = false;
+    const coinBodyGeo = trackDisp(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 24));
+    coinBodyGeo.rotateX(Math.PI / 2);
+    const coinBody = new THREE.Mesh(coinBodyGeo, goldMat);
+    coinBody.castShadow = true;
+    this.goldenCoinGroup.add(coinBody);
+
+    const coinRimGeo = trackDisp(new THREE.TorusGeometry(0.58, 0.08, 10, 24));
+    const coinRim = new THREE.Mesh(coinRimGeo, rimMat);
+    this.goldenCoinGroup.add(coinRim);
+
+    const starGeo = trackDisp(new THREE.OctahedronGeometry(0.24, 0));
+    const starMesh = new THREE.Mesh(starGeo, rimMat);
+    starMesh.scale.set(1, 1, 0.55);
+    this.goldenCoinGroup.add(starMesh);
+
+    const coinHaloGeo = trackDisp(new THREE.RingGeometry(0.76, 0.9, 24));
+    coinHaloGeo.rotateX(-Math.PI / 2);
+    const coinHalo = new THREE.Mesh(coinHaloGeo, haloMat);
+    coinHalo.position.y = -0.98;
+    this.goldenCoinGroup.add(coinHalo);
+    this.scene.add(this.goldenCoinGroup);
+
+    // 2. Gleaming Golden Cheese Wedge
+    this.goldenCheeseGroup = new THREE.Group();
+    this.goldenCheeseGroup.name = 'golden_cheese_collectible';
+    this.goldenCheeseGroup.visible = false;
+    const gCheeseMat = trackDisp(
+      new THREE.MeshStandardMaterial({
+        map: this.textures.cheeseSkin,
+        color: 0xffdf4a,
+        emissive: 0xe69500,
+        emissiveIntensity: 0.55,
+        roughness: 0.24,
+        metalness: 0.52,
+      }),
+    );
+    const wedgeGeo = trackDisp(new THREE.CylinderGeometry(0.68, 0.68, 0.46, 16, 1, false, 0, Math.PI * 1.38));
+    const wedge = new THREE.Mesh(wedgeGeo, gCheeseMat);
+    wedge.rotation.z = 0.24;
+    wedge.castShadow = true;
+    this.goldenCheeseGroup.add(wedge);
+
+    const orbitRingGeo = trackDisp(new THREE.TorusGeometry(0.86, 0.045, 8, 28));
+    orbitRingGeo.rotateX(Math.PI / 2 - 0.32);
+    const orbitRing = new THREE.Mesh(orbitRingGeo, haloMat);
+    this.goldenCheeseGroup.add(orbitRing);
+
+    const cheeseHaloGeo = trackDisp(new THREE.RingGeometry(0.78, 0.94, 24));
+    cheeseHaloGeo.rotateX(-Math.PI / 2);
+    const cheeseHalo = new THREE.Mesh(cheeseHaloGeo, haloMat);
+    cheeseHalo.position.y = -0.98;
+    this.goldenCheeseGroup.add(cheeseHalo);
+    this.scene.add(this.goldenCheeseGroup);
+  }
+
+  private placeRandomGoldenItems(): void {
+    this.collectedGoldenCoin = false;
+    this.collectedGoldenCheese = false;
+    const L = this.activeLength;
+    const maxOffset = this.course.wallHalfWidth * 0.62;
+
+    const f1 = 0.22 + Math.random() * 0.58;
+    let f2 = 0.22 + Math.random() * 0.58;
+    for (let attempt = 0; attempt < 12 && Math.abs(f2 - f1) < 0.16; attempt++) {
+      f2 = 0.22 + Math.random() * 0.58;
+    }
+    if (Math.abs(f2 - f1) < 0.16) {
+      f2 = f1 < 0.5 ? Math.min(0.82, f1 + 0.24) : Math.max(0.2, f1 - 0.24);
+    }
+
+    const z1 = -L * f1;
+    const z2 = -L * f2;
+    const x1 = this.course.getCenterX(z1) + (Math.random() * 2 - 1) * maxOffset;
+    const x2 = this.course.getCenterX(z2) + (Math.random() * 2 - 1) * maxOffset;
+
+    this.goldenCoinPos = { x: x1, z: z1 };
+    this.goldenCheesePos = { x: x2, z: z2 };
+    this.goldenCoinGroup.position.set(x1, 1.05, z1);
+    this.goldenCheeseGroup.position.set(x2, 1.05, z2);
+    // Revealed as soon as the player enters the return escape phase!
+    this.goldenCoinGroup.visible = false;
+    this.goldenCheeseGroup.visible = false;
+  }
+
   private async initGLBAssets(): Promise<void> {
     const assets = await this.modelLoader.loadInitialAssets();
     if (this.disposed) return;
@@ -274,30 +409,51 @@ export class CheeseEscapeEngine {
   }
 
   private rebuildStageCourse(): void {
-    if (this.stageId === 'classic') {
+    if (this.stageId === 'classic' || this.stageId === 'attic') {
       this.coursePivot.remove(this.course.group);
       this.course.dispose();
-      this.course = buildKitchenCourse(null, this.textures, 'classic');
+      this.course = buildKitchenCourse(null, this.textures, this.stageId);
       this.coursePivot.add(this.course.group);
       this.cheeseSystem.goalMonument.visible = true;
-      this.cheeseSystem.goalMonument.position.set(0, 0, -this.course.courseLength);
+      this.cheeseSystem.goalMonument.position.set(
+        this.course.getCenterX(-this.course.courseLength),
+        0,
+        -this.course.courseLength,
+      );
       this.cat.root.scale.setScalar(1.0);
       return;
     }
 
     if (!this.glbAssets) return;
-    const gltf = this.stageId === 'living' ? this.glbAssets.courseLiving : this.glbAssets.course;
+    const gltf =
+      this.stageId === 'living'
+        ? this.glbAssets.courseLiving
+        : this.stageId === 'kitchen2'
+          ? this.glbAssets.courseKitchen2
+          : this.glbAssets.course;
     if (gltf) {
       this.coursePivot.remove(this.course.group);
       this.course.dispose();
       this.course = buildKitchenCourse(gltf, this.textures, this.stageId);
       this.coursePivot.add(this.course.group);
       this.cheeseSystem.goalMonument.visible = !this.course.isUsingGLB;
-      this.cheeseSystem.goalMonument.position.set(0, 0, -this.course.courseLength);
+      this.cheeseSystem.goalMonument.position.set(
+        this.course.getCenterX(-this.course.courseLength),
+        0,
+        -this.course.courseLength,
+      );
       if (this.course.extractedCheeseTemplate) {
         this.cheeseSystem.setCourseCheeseTemplate(this.course.extractedCheeseTemplate);
       }
-      this.cat.root.scale.setScalar(this.stageId === 'living' ? 0.62 : this.course.isUsingGLB ? 0.68 : 1.0);
+      this.cat.root.scale.setScalar(
+        this.stageId === 'living'
+          ? 0.62
+          : this.stageId === 'kitchen2'
+            ? 0.64
+            : this.course.isUsingGLB
+              ? 0.68
+              : 1.0,
+      );
     }
   }
 
@@ -319,11 +475,13 @@ export class CheeseEscapeEngine {
 
   private get activeBaseOutboundSpeed(): number {
     if (this.stageId === 'living' && this.course.isUsingGLB) return 8.4;
+    if (this.stageId === 'kitchen2' && this.course.isUsingGLB) return 8.6;
     return this.course.isUsingGLB ? 4.2 : COURSE_CONFIG.baseOutboundSpeed;
   }
 
   private get activeBaseReturnSpeed(): number {
     if (this.stageId === 'living' && this.course.isUsingGLB) return 8.8;
+    if (this.stageId === 'kitchen2' && this.course.isUsingGLB) return 9.0;
     return this.course.isUsingGLB ? 4.4 : COURSE_CONFIG.baseReturnSpeed;
   }
 
@@ -333,6 +491,7 @@ export class CheeseEscapeEngine {
 
   private get activeCatRevealGap(): number {
     if (this.stageId === 'living') return 3.6;
+    if (this.stageId === 'kitchen2') return 4.2;
     return this.course.isUsingGLB ? 4.8 : 7.5;
   }
 
@@ -347,6 +506,7 @@ export class CheeseEscapeEngine {
         this.glbAssets = {
           course: null,
           courseLiving: null,
+          courseKitchen2: null,
           mouse: null,
           cheese: null,
           inspections: {
@@ -355,12 +515,16 @@ export class CheeseEscapeEngine {
             cheese: { slot: 'cheese', expectedFilename: 'Cheese_v1.glb', status: 'missing', sourceLabel: '未添付' },
           },
           livingInspection: { slot: 'course', expectedFilename: STAGE_CONFIGS.living.filename, status: 'missing', sourceLabel: '未添付' },
+          kitchen2Inspection: { slot: 'course', expectedFilename: STAGE_CONFIGS.kitchen2.filename, status: 'missing', sourceLabel: '未添付' },
         };
       }
       if (slot === 'course') {
         if (this.stageId === 'living') {
           this.glbAssets.courseLiving = gltf;
           this.glbAssets.livingInspection = inspection;
+        } else if (this.stageId === 'kitchen2') {
+          this.glbAssets.courseKitchen2 = gltf;
+          this.glbAssets.kitchen2Inspection = inspection;
         } else {
           this.glbAssets.course = gltf;
           this.glbAssets.inspections.course = inspection;
@@ -424,16 +588,17 @@ export class CheeseEscapeEngine {
     const st = STAGE_CONFIGS[this.stageId];
     (this.scene.background as THREE.Color).setHex(st.bgOutbound);
     this.fog.color.setHex(st.bgOutbound);
-    this.fog.density = this.course.isUsingGLB ? st.fogDensity : 0.0082;
-    this.keyLight.color.setHex(0xfff1d6);
-    this.keyLight.intensity = 2.15;
+    this.fog.density = st.fogDensity;
+    this.keyLight.color.setHex(this.stageId === 'attic' ? 0xffe2ad : 0xfff1d6);
+    this.keyLight.intensity = this.stageId === 'attic' ? 2.35 : 2.15;
 
     const lanes = [1, 0, 2, 1];
     const zOffsets = [0, -1.6, -1.3, -2.8];
     const cx0 = this.course.getCenterX(0);
     this.mice.forEach((m, i) => {
       m.resetForRun(lanes[i], zOffsets[i]);
-      const spread = this.stageId === 'living' ? 0.58 : 1.0;
+      const isCurved = this.stageId === 'living' || this.stageId === 'kitchen2';
+      const spread = isCurved ? 0.58 : 1.0;
       const ox = i === 0 ? 0 : i === 3 ? -1.4 * spread : (this.course.laneX[lanes[i]] * 0.85);
       m.offsetX = ox;
       m.targetOffsetX = ox;
@@ -442,6 +607,11 @@ export class CheeseEscapeEngine {
     this.cat.reset();
     this.catDistance = this.activeCatStartGap;
     this.catDanger = 0;
+    this.timeScale = 1.0;
+    this.collectedGoldenCoin = false;
+    this.collectedGoldenCheese = false;
+    this.goldenCoinGroup.visible = false;
+    this.goldenCheeseGroup.visible = false;
     this.statusTag = null;
     this.banner = null;
     this.cameraRig.snapTo(cx0 + 2.2, 4.2, 9.8, cx0, 1.4, -18);
@@ -454,7 +624,11 @@ export class CheeseEscapeEngine {
     this.coursePivot.rotation.y = 0;
     this.coursePivot.position.set(0, 0, 0);
     this.cheeseSystem.goalMonument.visible = !this.course.isUsingGLB;
-    this.cheeseSystem.goalMonument.position.set(0, 0, -this.course.courseLength);
+    this.cheeseSystem.goalMonument.position.set(
+      this.course.getCenterX(-this.course.courseLength),
+      0,
+      -this.course.courseLength,
+    );
     if (this.course.glbGrandCheese) this.course.glbGrandCheese.visible = true;
     switchCourseVisualPhase(this.course, this.textures, false);
 
@@ -468,9 +642,9 @@ export class CheeseEscapeEngine {
     const st = STAGE_CONFIGS[this.stageId];
     (this.scene.background as THREE.Color).setHex(st.bgOutbound);
     this.fog.color.setHex(st.bgOutbound);
-    this.fog.density = this.course.isUsingGLB ? st.fogDensity : 0.0082;
-    this.keyLight.color.setHex(0xfff1d6);
-    this.keyLight.intensity = 2.15;
+    this.fog.density = st.fogDensity;
+    this.keyLight.color.setHex(this.stageId === 'attic' ? 0xffe2ad : 0xfff1d6);
+    this.keyLight.intensity = this.stageId === 'attic' ? 2.35 : 2.15;
 
     this.runElapsedSec = 0;
     this.outboundSec = 0;
@@ -481,8 +655,10 @@ export class CheeseEscapeEngine {
     this.banner = null;
     this.catDistance = this.activeCatStartGap;
     this.catDanger = 0;
+    this.timeScale = 1.0;
     this.heldButtonDir = 0;
     this.cat.reset();
+    this.placeRandomGoldenItems();
 
     // Line up all 4 mice neatly at the starting line
     const startLanes = [1, 0, 2, 1];
@@ -490,7 +666,8 @@ export class CheeseEscapeEngine {
     const cx0 = this.course.getCenterX(-1.0);
     this.mice.forEach((m, idx) => {
       m.resetForRun(startLanes[idx], startZs[idx]);
-      const ox = idx === 3 ? (this.stageId === 'living' ? 0.95 : 1.65) : this.course.laneX[startLanes[idx]] * 0.85;
+      const isCurved = this.stageId === 'living' || this.stageId === 'kitchen2';
+      const ox = idx === 3 ? (isCurved ? 0.95 : 1.65) : this.course.laneX[startLanes[idx]] * 0.85;
       m.offsetX = ox;
       m.targetOffsetX = ox;
       m.x = this.course.getCenterX(m.z) + ox;
@@ -640,6 +817,9 @@ export class CheeseEscapeEngine {
       this.phase = 'return';
       this.gameState = 'return';
       switchCourseVisualPhase(this.course, this.textures, true);
+      // Reveal the random Golden Coin & Golden Cheese for the return escape!
+      this.goldenCoinGroup.visible = !this.collectedGoldenCoin;
+      this.goldenCheeseGroup.visible = !this.collectedGoldenCheese;
       if (!isLastMouse) {
         this.cameraRig.addShake(0.28);
         this.sound.setBgmMode('return');
@@ -679,8 +859,9 @@ export class CheeseEscapeEngine {
     this.spawnBurst(denX, 2.2, spawnZ + 2.0, 0xff9a3c, 28, 9.0);
     this.spawnBurst(lastMouse.x, 1.8, lastMouse.z, 0xfff0cc, 16, 7.0);
 
-    // Activate & immediately start chasing — NO reveal pause!
-    this.cat.activateAt(spawnZ, this.player.z);
+    // Activate & immediately start chasing at relentless constant speed — NO easing or pause!
+    const constantCatSpeed = this.activeBaseReturnSpeed * 1.06;
+    this.cat.activateAt(spawnZ, this.player.z, constantCatSpeed);
     this.cat.x = denX;
     this.cat.root.position.x = denX;
     this.catDistance = this.cat.distanceBehind;
@@ -703,15 +884,16 @@ export class CheeseEscapeEngine {
     return worldX;
   }
 
-  private stepSimulation(dt: number): void {
+  private stepSimulation(rawDt: number): void {
+    const dt = rawDt * this.timeScale;
     this.elapsedTotal += dt;
 
     if (this.bannerTimer > 0) {
-      this.bannerTimer -= dt;
+      this.bannerTimer -= rawDt;
       if (this.bannerTimer <= 0) this.banner = null;
     }
     if (this.statusTagTimer > 0) {
-      this.statusTagTimer -= dt;
+      this.statusTagTimer -= rawDt;
       if (this.statusTagTimer <= 0) this.statusTag = null;
     }
 
@@ -726,14 +908,50 @@ export class CheeseEscapeEngine {
     updateObstacles(this.course.obstacles, this.elapsedTotal, dt, this.phase === 'return');
     this.updateParticles(dt);
 
+    // Animate & check pickup for Golden Coin / Golden Cheese on return leg
+    if (this.goldenCoinGroup.visible) {
+      this.goldenCoinGroup.rotation.y += rawDt * 2.8;
+      this.goldenCoinGroup.position.y = 1.05 + Math.sin(this.elapsedTotal * 3.4) * 0.16;
+      if (this.gameState === 'return' && !this.player.eaten) {
+        const dx = this.player.x - this.goldenCoinPos.x;
+        const dz = this.player.z - this.goldenCoinPos.z;
+        if (Math.hypot(dx, dz) < 1.65 && Math.abs(this.player.y - 0.8) < 2.2) {
+          this.collectedGoldenCoin = true;
+          this.goldenCoinGroup.visible = false;
+          this.sound.playGoldenCollect();
+          this.spawnBurst(this.goldenCoinPos.x, 1.25, this.goldenCoinPos.z, 0xffd740, 22, 6.8);
+          this.showBanner('ゴールデンコイン獲得！', undefined, 'cheese', 1.5);
+          this.emitHud(true);
+        }
+      }
+    }
+    if (this.goldenCheeseGroup.visible) {
+      this.goldenCheeseGroup.rotation.y += rawDt * 2.2;
+      this.goldenCheeseGroup.position.y = 1.05 + Math.sin(this.elapsedTotal * 3.0 + 1.2) * 0.18;
+      if (this.gameState === 'return' && !this.player.eaten) {
+        const dx = this.player.x - this.goldenCheesePos.x;
+        const dz = this.player.z - this.goldenCheesePos.z;
+        if (Math.hypot(dx, dz) < 1.65 && Math.abs(this.player.y - 0.8) < 2.2) {
+          this.collectedGoldenCheese = true;
+          this.goldenCheeseGroup.visible = false;
+          this.sound.playGoldenCollect();
+          this.spawnBurst(this.goldenCheesePos.x, 1.25, this.goldenCheesePos.z, 0xffe45c, 24, 7.0);
+          this.showBanner('ゴールデンチーズ獲得！', undefined, 'cheese', 1.5);
+          this.emitHud(true);
+        }
+      }
+    }
+
     // State-specific updates
     if (this.gameState === 'title') {
+      this.timeScale = 1.0;
       this.mice.forEach((m, i) => {
         const anim: MouseAnimState = i === 0 ? 'idle' : 'idle';
         m.update(dt, anim, this.cheeseConfig);
       });
     } else if (this.gameState === 'countdown') {
-      this.countdownTimer -= dt;
+      this.timeScale = 1.0;
+      this.countdownTimer -= rawDt;
       const curInt = Math.ceil(this.countdownTimer);
       if (curInt !== this.countdownLastInt && curInt >= 1 && curInt <= 3) {
         this.countdownLastInt = curInt;
@@ -748,19 +966,21 @@ export class CheeseEscapeEngine {
         this.emitHud(true);
       }
     } else if (this.gameState === 'outbound' || this.gameState === 'return') {
-      this.runElapsedSec += dt;
-      if (this.gameState === 'outbound') this.outboundSec += dt;
-      else this.returnSec += dt;
+      this.runElapsedSec += rawDt;
+      if (this.gameState === 'outbound') this.outboundSec += rawDt;
+      else this.returnSec += rawDt;
 
       this.stepRaceLeg(dt);
+      this.resolveMouseCollisions();
 
       if (this.cat.active && this.gameState === 'return') {
+        const constantCatSpeed = this.activeBaseReturnSpeed * 1.06;
         const catRes = this.cat.update(
           dt,
           this.player.x,
           this.player.z,
-          this.player.speed,
-          this.player.bumpTimer > 0,
+          constantCatSpeed,
+          false,
           this.course.getCenterX(this.cat.z),
         );
         const scaledDanger = THREE.MathUtils.clamp(
@@ -771,53 +991,89 @@ export class CheeseEscapeEngine {
         this.catDistance = catRes.distance;
         this.catDanger = scaledDanger;
 
-        if (scaledDanger > 0.35) {
-          this.sound.playHeartbeat(scaledDanger);
+        // Dramatic near-capture slow motion + intense screen shake right before jaws close!
+        const nearRange = 2.4;
+        const nearDist = CAT_CONFIG.catchDistance + nearRange;
+        if (catRes.distance <= nearDist && !catRes.caught) {
+          const closeness = 1 - Math.max(0, catRes.distance - CAT_CONFIG.catchDistance) / nearRange;
+          this.timeScale = THREE.MathUtils.damp(this.timeScale, 0.36, 9.0, rawDt);
+          this.cameraRig.addShake(0.36 + closeness * 0.58);
+          this.player.setDistressed(true);
+          this.sound.playHeartbeat(1.0);
           this.sound.setBgmMode('tension');
         } else {
-          this.sound.setBgmMode('return');
+          this.timeScale = THREE.MathUtils.damp(this.timeScale, 1.0, 6.5, rawDt);
+          if (!this.player.eaten) {
+            this.player.setDistressed(false);
+          }
+          if (scaledDanger > 0.35) {
+            this.sound.playHeartbeat(scaledDanger);
+            this.sound.setBgmMode('tension');
+          } else {
+            this.sound.setBgmMode('return');
+          }
         }
 
-        if (catRes.caught) {
+        // Cat devours ANY rival mouse it catches — WITHOUT slowing down!
+        for (const m of this.mice) {
+          if (m.profile.isPlayer || m.eaten || m.finishedReturn || !m.hasCheese) continue;
+          if (m.z - this.cat.z <= CAT_CONFIG.catchDistance + 0.35) {
+            this.eatMouse(m);
+            this.cameraRig.addShake(0.28);
+            this.showBanner(`${m.profile.nameJa}が食べられた！`, '黒猫は止まらない！', 'cat', 1.5);
+          }
+        }
+
+        if (catRes.caught && !this.player.eaten) {
           // Start / Escape Hole is at z = 0
           this.caughtDistanceLeft = Math.max(0, Math.round(Math.abs(this.player.z)));
+          this.eatMouse(this.player);
           this.gameState = 'gameover';
+          this.timeScale = 1.0;
           this.sound.playGameOver();
-          this.cameraRig.addShake(0.6);
+          this.cameraRig.addShake(0.95);
           this.emitHud(true);
         }
       } else {
+        this.timeScale = THREE.MathUtils.damp(this.timeScale, 1.0, 7.0, rawDt);
         this.catDistance = 99;
         this.catDanger = 0;
       }
     } else if (this.gameState === 'clear') {
-      this.mice.forEach((m) => m.update(dt, 'celebrate', this.cheeseConfig, 16, Math.PI));
-      if (Math.random() < dt * 9) {
+      this.timeScale = 1.0;
+      this.mice.forEach((m) => {
+        if (!m.eaten) m.update(rawDt, 'celebrate', this.cheeseConfig, 16, Math.PI);
+      });
+      if (Math.random() < rawDt * 12) {
         const colors = [0xffd23f, 0xff6b6b, 0x4ecdc4, 0xffffff];
         this.spawnBurst(
-          this.player.x + (Math.random() - 0.5) * 6,
-          this.player.y + 4.5,
-          this.player.z + (Math.random() - 0.5) * 4,
+          this.player.x + (Math.random() - 0.5) * 4.5,
+          this.player.y + 3.2,
+          this.player.z + (Math.random() - 0.5) * 3.0,
           colors[Math.floor(Math.random() * colors.length)],
-          4,
-          4.0,
+          5,
+          4.4,
         );
       }
     } else if (this.gameState === 'gameover') {
-      this.cat.update(dt, this.player.x, this.player.z, 0, false);
+      this.timeScale = THREE.MathUtils.damp(this.timeScale, 1.0, 5.0, rawDt);
+      this.cat.update(rawDt, this.player.x, this.player.z, 0, false, this.course.getCenterX(this.cat.z));
     }
+
+    // Animate any mice currently being swallowed into the black cat's jaws
+    this.updateEatenMice(rawDt);
 
     // Keep shadow frustum tightly centered near the player
     this.keyLight.position.set(this.player.x - 14, 24, this.player.z + 18);
     this.keyLight.target.position.set(this.player.x, 0, this.player.z - 6);
 
-    // Update smooth chase camera
-    this._catPosScratch.set(this.cat.x, 3.6, this.cat.z);
+    // Update smooth chase camera (uses rawDt so shake & close-up feel crisp even in slow-mo!)
+    this._catPosScratch.set(this.cat.x, 2.0, this.cat.z);
     const isPortrait = this.container.clientHeight > this.container.clientWidth;
     const activeBase = this.phase === 'return' ? this.activeBaseReturnSpeed : this.activeBaseOutboundSpeed;
     const speedRatio = this.player.speed / Math.max(0.5, activeBase);
     this.cameraRig.update(
-      dt,
+      rawDt,
       this.elapsedTotal,
       this.gameState,
       this.player.x,
@@ -838,6 +1094,7 @@ export class CheeseEscapeEngine {
 
     for (let i = 0; i < this.mice.length; i++) {
       const m = this.mice[i];
+      if (m.eaten) continue;
       // Each mouse independently runs outbound (!hasCheese) or return (hasCheese)!
       const isReturn = m.hasCheese;
       const baseSpeed = isReturn ? this.activeBaseReturnSpeed : this.activeBaseOutboundSpeed;
@@ -888,7 +1145,8 @@ export class CheeseEscapeEngine {
       } else {
         // Player smooth continuous steering (drag + held arrow/WASD/touch button!)
         if (holdAxis !== 0) {
-          const lateralSpeed = COURSE_CONFIG.keyMoveSpeed * (this.stageId === 'living' ? 0.78 : 1.0);
+          const isCurved = this.stageId === 'living' || this.stageId === 'kitchen2';
+          const lateralSpeed = COURSE_CONFIG.keyMoveSpeed * (isCurved ? 0.78 : 1.0);
           m.targetOffsetX = THREE.MathUtils.clamp(
             m.targetOffsetX + holdAxis * lateralSpeed * dt,
             -wallW,
@@ -1075,8 +1333,116 @@ export class CheeseEscapeEngine {
     }
   }
 
+  /** Triggers cat bite motion and marks a mouse as devoured with a pained sad face */
+  private eatMouse(m: MouseCharacter): void {
+    if (m.eaten) return;
+    m.eaten = true;
+    m.eatenTimer = m.profile.isPlayer ? 0.62 : 0.38;
+    m.speed = 0;
+    m.setDistressed(true);
+    this.cheeseSystem.detachCheeseFromMouse(m.profile.id);
+    this.cat.triggerChomp();
+    this.sound.playCatChomp();
+    this.spawnBurst(m.x, m.y + 0.9, m.z, 0xc92a2a, 14, 6.2);
+    this.spawnBurst(m.x, m.y + 1.0, m.z, 0xfff0d6, 8, 5.0);
+    this.emitHud(true);
+  }
+
+  /** Pulls eaten mice into the cat's snapping jaws while trembling with sad expression */
+  private updateEatenMice(dt: number): void {
+    for (const m of this.mice) {
+      if (!m.eaten || m.eatenTimer <= 0) continue;
+      const totalDur = m.profile.isPlayer ? 0.62 : 0.38;
+      m.eatenTimer = Math.max(0, m.eatenTimer - dt);
+      const t = m.eatenTimer / totalDur; // 1 -> 0
+      // Keep sad distressed face & rapid shudder animating while being devoured!
+      m.update(dt, 'idle', this.cheeseConfig, 16, Math.PI);
+      if (t < 0.72) {
+        const pullT = t / 0.72;
+        this.cat.getMouthWorldPos(this._mouthPosScratch);
+        m.x = THREE.MathUtils.lerp(this._mouthPosScratch.x, m.x, pullT);
+        m.y = THREE.MathUtils.lerp(this._mouthPosScratch.y, m.y, pullT);
+        m.z = THREE.MathUtils.lerp(this._mouthPosScratch.z, m.z, pullT);
+        m.root.position.set(m.x, m.y, m.z);
+        m.root.scale.setScalar(Math.max(0.01, pullT));
+      }
+      if (m.eatenTimer <= 0) {
+        m.root.visible = false;
+      }
+    }
+  }
+
+  /** Prevents any two racing mice from overlapping and slows both down on bump */
+  private resolveMouseCollisions(): void {
+    const wallW = this.course.wallHalfWidth;
+    const minSep = 1.12;
+    for (let i = 0; i < this.mice.length; i++) {
+      const a = this.mice[i];
+      if (a.eaten || a.finishedReturn) continue;
+      for (let j = i + 1; j < this.mice.length; j++) {
+        const b = this.mice[j];
+        if (b.eaten || b.finishedReturn) continue;
+        // Jumping cleanly over another mouse clears collision
+        if (Math.abs(a.y - b.y) >= 1.15) continue;
+
+        let dx = b.x - a.x;
+        let dz = b.z - a.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist >= minSep) continue;
+
+        if (dist < 0.001) {
+          dx = i % 2 === 0 ? 1 : -1;
+          dz = 0;
+        } else {
+          dx /= dist;
+          dz /= dist;
+        }
+
+        const push = (minSep - dist) * 0.52;
+        const cxa = this.course.getCenterX(a.z);
+        const cxb = this.course.getCenterX(b.z);
+
+        a.offsetX = THREE.MathUtils.clamp(a.offsetX - dx * push, -wallW, wallW);
+        a.targetOffsetX = THREE.MathUtils.clamp(a.targetOffsetX - dx * push * 0.65, -wallW, wallW);
+        a.x = cxa + a.offsetX;
+        a.z -= dz * push;
+
+        b.offsetX = THREE.MathUtils.clamp(b.offsetX + dx * push, -wallW, wallW);
+        b.targetOffsetX = THREE.MathUtils.clamp(b.targetOffsetX + dx * push * 0.65, -wallW, wallW);
+        b.x = cxb + b.offsetX;
+        b.z += dz * push;
+
+        // Slow BOTH mice down on contact (guarded by cooldown so they don't stick-jitter)
+        if (a.bumpCooldown <= 0 || b.bumpCooldown <= 0) {
+          const hitA = a.bumpCooldown <= 0;
+          const hitB = b.bumpCooldown <= 0;
+          if (hitA) {
+            a.bumpTimer = 0.45;
+            a.bumpCooldown = 0.65;
+            a.boostTimer = 0;
+            a.boostFactor = 1.0;
+          }
+          if (hitB) {
+            b.bumpTimer = 0.45;
+            b.bumpCooldown = 0.65;
+            b.boostTimer = 0;
+            b.boostFactor = 1.0;
+          }
+          if (a.profile.isPlayer || b.profile.isPlayer) {
+            this.sound.playBump();
+            this.cameraRig.addShake(0.24);
+            this.spawnBurst((a.x + b.x) * 0.5, Math.max(a.y, b.y) + 0.7, (a.z + b.z) * 0.5, 0xffe4b5, 8, 4.2);
+            this.statusTag = 'ぶつかった！';
+            this.statusTagTimer = 0.7;
+          }
+        }
+      }
+    }
+  }
+
   private computePlayerRank(): number {
     const score = (m: MouseCharacter): number => {
+      if (m.eaten) return -1;
       if (m.finishedReturn) return 3.0 - m.finishOrder * 0.01;
       if (m.hasCheese) return 1.0 + (1.0 - m.progress);
       return m.progress;
@@ -1126,35 +1492,37 @@ export class CheeseEscapeEngine {
       hasCheese: m.hasCheese,
       isPlayer: m.profile.isPlayer,
       finishedReturn: m.finishedReturn,
+      eaten: m.eaten,
     }));
 
-    const classicCourseInspection = {
+    const builtinCourseInspection = {
       slot: 'course' as ModelSlot,
-      expectedFilename: STAGE_CONFIGS.classic.filename,
+      expectedFilename: STAGE_CONFIGS[this.stageId === 'attic' ? 'attic' : 'classic'].filename,
       status: 'loaded' as const,
-      sourceLabel: '内蔵ロングキッチンコース',
+      sourceLabel: this.stageId === 'attic' ? '内蔵屋根裏コース' : '内蔵ホールウェイコース',
     };
 
+    const isBuiltinStage = this.stageId === 'classic' || this.stageId === 'attic';
     const models = this.glbAssets
       ? {
           ...this.glbAssets.inspections,
-          course:
-            this.stageId === 'classic'
-              ? classicCourseInspection
-              : this.stageId === 'living'
-                ? this.glbAssets.livingInspection
+          course: isBuiltinStage
+            ? builtinCourseInspection
+            : this.stageId === 'living'
+              ? this.glbAssets.livingInspection
+              : this.stageId === 'kitchen2'
+                ? this.glbAssets.kitchen2Inspection
                 : this.glbAssets.inspections.course,
         }
       : {
-          course:
-            this.stageId === 'classic'
-              ? classicCourseInspection
-              : {
-                  slot: 'course' as ModelSlot,
-                  expectedFilename: STAGE_CONFIGS[this.stageId].filename,
-                  status: 'loading' as const,
-                  sourceLabel: '検索中...',
-                },
+          course: isBuiltinStage
+            ? builtinCourseInspection
+            : {
+                slot: 'course' as ModelSlot,
+                expectedFilename: STAGE_CONFIGS[this.stageId].filename,
+                status: 'loading' as const,
+                sourceLabel: '検索中...',
+              },
           mouse: { slot: 'mouse' as ModelSlot, expectedFilename: 'HeroMouse_v2.glb', status: 'loading' as const, sourceLabel: '検索中...' },
           cheese: { slot: 'cheese' as ModelSlot, expectedFilename: 'Cheese_v1.glb', status: 'loading' as const, sourceLabel: '検索中...' },
         };
@@ -1197,6 +1565,9 @@ export class CheeseEscapeEngine {
       stageNameJa: STAGE_CONFIGS[this.stageId].nameJa,
       boostActive: this.player.boostTimer > 0,
       livingCourseReady: !!this.glbAssets?.courseLiving,
+      kitchen2CourseReady: !!this.glbAssets?.courseKitchen2,
+      collectedGoldenCoin: this.collectedGoldenCoin,
+      collectedGoldenCheese: this.collectedGoldenCheese,
     });
   }
 
@@ -1260,6 +1631,10 @@ export class CheeseEscapeEngine {
     this.textures.dispose();
     this.particleMesh.geometry.dispose();
     (this.particleMesh.material as THREE.Material).dispose();
+    for (const d of this.goldenDisposables) {
+      d.dispose();
+    }
+    this.goldenDisposables = [];
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

@@ -62,6 +62,9 @@ const INITIAL_HUD: HudSnapshot = {
   stageNameJa: STAGE_CONFIGS.kitchen.nameJa,
   boostActive: false,
   livingCourseReady: false,
+  kitchen2CourseReady: false,
+  collectedGoldenCoin: false,
+  collectedGoldenCheese: false,
 };
 
 export default function App() {
@@ -89,6 +92,8 @@ export default function App() {
   const getNextStage = (cur: StageId): StageId => {
     if (cur === 'kitchen') return hud.livingCourseReady ? 'living' : 'classic';
     if (cur === 'living') return 'classic';
+    if (cur === 'classic') return hud.kitchen2CourseReady ? 'kitchen2' : 'attic';
+    if (cur === 'kitchen2') return 'attic';
     return 'kitchen';
   };
   const handleNextStage = () => {
@@ -153,23 +158,34 @@ export default function App() {
             </p>
 
             {/* Stage Selector */}
-            <div className="pointer-events-auto mt-4 flex flex-wrap items-center justify-center gap-2">
-              {(['kitchen', 'living', 'classic'] as StageId[]).map((sid) => {
+            <div className="pointer-events-auto mt-4 grid grid-cols-2 gap-2 max-w-sm mx-auto">
+              {(['kitchen', 'living', 'classic', 'kitchen2', 'attic'] as StageId[]).map((sid) => {
                 const active = hud.stageId === sid;
-                const ready = sid !== 'living' || hud.livingCourseReady;
+                const ready =
+                  sid === 'living'
+                    ? hud.livingCourseReady
+                    : sid === 'kitchen2'
+                      ? hud.kitchen2CourseReady
+                      : true;
                 const label =
                   sid === 'kitchen'
                     ? 'STAGE 1 · キッチン'
                     : sid === 'living'
                       ? 'STAGE 2 · リビング'
-                      : 'STAGE 3 · ロングキッチン';
+                      : sid === 'classic'
+                        ? 'STAGE 3 · ホールウェイ'
+                        : sid === 'kitchen2'
+                          ? 'STAGE 4 · キッチン2'
+                          : 'STAGE 5 · 屋根裏';
                 return (
                   <button
                     key={sid}
                     type="button"
                     disabled={!ready}
                     onClick={() => handleSelectStage(sid)}
-                    className={`game-btn rounded-xl px-3.5 py-2 text-xs sm:text-sm font-black transition-all border ${
+                    className={`game-btn rounded-xl px-3 py-2 text-xs sm:text-sm font-black transition-all border whitespace-nowrap ${
+                      sid === 'attic' ? 'col-span-2' : ''
+                    } ${
                       active
                         ? 'bg-[#ffd043] text-[#23160a] border-[#fff3c2] shadow-[0_3px_0_#a36800]'
                         : 'bg-[#1f1610]/78 text-[#f7ead6] border-white/18 hover:bg-[#2c2017]'
@@ -193,7 +209,7 @@ export default function App() {
             </div>
 
             <div className="mt-4 flex flex-col items-center gap-1 text-xs font-medium text-[#f5e6cf] drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-              <div>左右ドラッグ / ← → で微調整移動 · 上スワイプ / Space でジャンプ</div>
+              <div>左右ドラッグで微調整移動 · 上スワイプでジャンプ</div>
               {hud.bestTimeSec !== null && (
                 <div className="text-[#ffd54a]">
                   ベストタイム <span className="font-num">{formatClock(hud.bestTimeSec)}</span>
@@ -231,10 +247,10 @@ export default function App() {
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-5">
           <div className="w-full max-w-sm rounded-3xl bg-[#241814] border border-[#ff6b4a]/45 p-6 text-center shadow-2xl">
             <h2 className="font-display text-4xl font-bold text-[#ff7b5f]">
-              つかまった…
+              食べられた…
             </h2>
             <p className="mt-2 text-sm text-[#e8d4be]">
-              巨大ネコに追いつかれてしまった！
+              巨大な黒猫に食べられてしまった！
             </p>
 
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm border-y border-white/10 py-4">
@@ -276,9 +292,9 @@ export default function App() {
 
       {/* Clear Overlay */}
       {hud.gameState === 'clear' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/45 p-5">
-          <div className="w-full max-w-sm rounded-3xl bg-[#1f1a14]/94 border border-[#ffd043]/55 p-6 text-center shadow-2xl">
-            <h2 className="font-display text-4xl font-bold text-[#ffd54a]">
+        <div className="pointer-events-none fixed inset-0 z-30 flex items-end justify-center bg-gradient-to-t from-black/55 via-black/12 to-transparent p-4 pb-5 sm:pb-7">
+          <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-[#1f1a14]/88 border border-[#ffd043]/55 p-5 text-center shadow-2xl">
+            <h2 className="font-display text-3xl font-bold text-[#ffd54a]">
               脱出成功！
             </h2>
             <p className="mt-2 text-sm text-[#f5e7d2]">
@@ -311,6 +327,15 @@ export default function App() {
               <span className="font-num">{formatClock(hud.returnSec)}</span>
             </div>
 
+            <div className="mt-2.5 flex items-center justify-center gap-4 text-[11px] font-bold">
+              <span className={hud.collectedGoldenCoin ? 'text-[#ffd54a]' : 'text-[#8c7a64]'}>
+                ゴールデンコイン {hud.collectedGoldenCoin ? '獲得!' : '未獲得'}
+              </span>
+              <span className={hud.collectedGoldenCheese ? 'text-[#ffd54a]' : 'text-[#8c7a64]'}>
+                ゴールデンチーズ {hud.collectedGoldenCheese ? '獲得!' : '未獲得'}
+              </span>
+            </div>
+
             <div className="mt-5 flex flex-col gap-2.5">
               <button
                 type="button"
@@ -321,8 +346,12 @@ export default function App() {
                 {getNextStage(hud.stageId) === 'living'
                   ? 'STAGE 2 リビングへ！'
                   : getNextStage(hud.stageId) === 'classic'
-                    ? 'STAGE 3 ロングキッチンへ！'
-                    : 'STAGE 1 キッチンへ！'}
+                    ? 'STAGE 3 ホールウェイへ！'
+                    : getNextStage(hud.stageId) === 'kitchen2'
+                      ? 'STAGE 4 キッチン2へ！'
+                      : getNextStage(hud.stageId) === 'attic'
+                        ? 'STAGE 5 屋根裏へ！'
+                        : 'STAGE 1 キッチンへ！'}
               </button>
               <button
                 type="button"

@@ -11,6 +11,9 @@ export interface ProceduralTextureSet {
   conveyorReturn: THREE.CanvasTexture;
   cuttingBoard: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
+  atticWood: THREE.CanvasTexture;
+  cobweb: THREE.CanvasTexture;
+  atticWebMat: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -219,7 +222,8 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
     return finalizeTexture(c, renderer, true, 1, 3);
   };
   const conveyorOutbound = makeConveyor('#38d39f', 1);
-  const conveyorReturn = makeConveyor('#ff6b4a', -1);
+  // Keep exact same arrow orientation on return — only color changes to coral-red!
+  const conveyorReturn = makeConveyor('#ff6b4a', 1);
 
   // 7. Cutting Board Platform Texture
   const cbCanvas = document.createElement('canvas');
@@ -252,6 +256,141 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
   contactShadow.wrapS = THREE.ClampToEdgeWrapping;
   contactShadow.wrapT = THREE.ClampToEdgeWrapping;
 
+  // 9. Aged Weathered Attic Floorboards (dusty dark walnut/cedar planks + knots + nails)
+  const atticCanvas = document.createElement('canvas');
+  atticCanvas.width = 512;
+  atticCanvas.height = 512;
+  const actx = atticCanvas.getContext('2d')!;
+  const aPlanks = 6;
+  const aW = 512 / aPlanks;
+  const aTones = ['#6f523a', '#644832', '#7a5a40', '#5e432e', '#73553c', '#694c35'];
+  for (let i = 0; i < aPlanks; i++) {
+    actx.fillStyle = aTones[i % aTones.length];
+    actx.fillRect(i * aW, 0, aW, 512);
+    // Rough dry grain streaks
+    for (let g = 0; g < 34; g++) {
+      actx.strokeStyle = g % 3 === 0 ? 'rgba(38,24,14,0.28)' : 'rgba(205,178,142,0.12)';
+      actx.lineWidth = 1 + (g % 2);
+      const gx = i * aW + ((g * 17) % aW);
+      actx.beginPath();
+      actx.moveTo(gx, 0);
+      actx.bezierCurveTo(gx + Math.sin(g) * 5, 170, gx - Math.cos(g) * 5, 340, gx, 512);
+      actx.stroke();
+    }
+    // Wood knot
+    const ky = (i * 137 + 90) % 440 + 36;
+    const kx = i * aW + aW * 0.45;
+    actx.strokeStyle = 'rgba(36,22,12,0.42)';
+    actx.lineWidth = 2;
+    actx.beginPath();
+    actx.ellipse(kx, ky, 9, 16, 0.15, 0, Math.PI * 2);
+    actx.stroke();
+    // Dusty edge buildup & dark plank seam gap
+    actx.fillStyle = 'rgba(218,205,186,0.10)';
+    actx.fillRect(i * aW + 3, 0, 10, 512);
+    actx.fillStyle = 'rgba(24,15,9,0.72)';
+    actx.fillRect(i * aW, 0, 4, 512);
+    // Horizontal cross-joints & iron nails
+    const jY = (i * 173 + 64) % 440 + 36;
+    actx.fillStyle = 'rgba(24,15,9,0.62)';
+    actx.fillRect(i * aW, jY, aW, 3);
+    actx.fillStyle = '#2d241e';
+    for (const nx of [14, aW - 14]) {
+      actx.beginPath();
+      actx.arc(i * aW + nx, jY - 12, 3, 0, Math.PI * 2);
+      actx.arc(i * aW + nx, jY + 12, 3, 0, Math.PI * 2);
+      actx.fill();
+    }
+  }
+  const atticWood = finalizeTexture(atticCanvas, renderer, true, 1, 22);
+
+  // 10. Translucent Lacy Spiderweb (for hanging rafters & corners)
+  const cwCanvas = document.createElement('canvas');
+  cwCanvas.width = 512;
+  cwCanvas.height = 512;
+  const cw = cwCanvas.getContext('2d')!;
+  cw.clearRect(0, 0, 512, 512);
+  const cx = 64;
+  const cy = 64;
+  const spokes = 11;
+  cw.strokeStyle = 'rgba(242, 238, 228, 0.78)';
+  cw.lineCap = 'round';
+  for (let s = 0; s < spokes; s++) {
+    const ang = (s / (spokes - 1)) * (Math.PI * 0.56);
+    cw.lineWidth = 2.6;
+    cw.beginPath();
+    cw.moveTo(cx, cy);
+    cw.lineTo(cx + Math.cos(ang) * 440, cy + Math.sin(ang) * 440);
+    cw.stroke();
+  }
+  for (let r = 48; r <= 410; r += 44) {
+    cw.lineWidth = 1.9;
+    cw.strokeStyle = `rgba(235, 230, 218, ${0.72 - r * 0.0009})`;
+    for (let s = 0; s < spokes - 1; s++) {
+      const a0 = (s / (spokes - 1)) * (Math.PI * 0.56);
+      const a1 = ((s + 1) / (spokes - 1)) * (Math.PI * 0.56);
+      const x0 = cx + Math.cos(a0) * r;
+      const y0 = cy + Math.sin(a0) * r;
+      const x1 = cx + Math.cos(a1) * r;
+      const y1 = cy + Math.sin(a1) * r;
+      const mx = cx + Math.cos((a0 + a1) * 0.5) * (r * 0.87);
+      const my = cy + Math.sin((a0 + a1) * 0.5) * (r * 0.87);
+      cw.beginPath();
+      cw.moveTo(x0, y0);
+      cw.quadraticCurveTo(mx, my, x1, y1);
+      cw.stroke();
+    }
+  }
+  const cobweb = finalizeTexture(cwCanvas, renderer, true, 1, 1);
+  cobweb.wrapS = THREE.ClampToEdgeWrapping;
+  cobweb.wrapT = THREE.ClampToEdgeWrapping;
+
+  // 11. Sticky Floor Spiderweb Mat (for attic slow zone replacing cheese river)
+  const wmCanvas = document.createElement('canvas');
+  wmCanvas.width = 512;
+  wmCanvas.height = 512;
+  const wm = wmCanvas.getContext('2d')!;
+  wm.fillStyle = '#382a22';
+  wm.fillRect(0, 0, 512, 512);
+  // Subtle dark plank slats underneath
+  for (let i = 0; i < 6; i++) {
+    wm.fillStyle = i % 2 === 0 ? 'rgba(84,62,48,0.6)' : 'rgba(54,38,28,0.6)';
+    wm.fillRect(i * 86, 0, 82, 512);
+  }
+  // Radial sticky silver-white web centers
+  const drawWebPatch = (px: number, py: number, maxR: number, rays: number) => {
+    wm.strokeStyle = 'rgba(240, 236, 226, 0.85)';
+    wm.lineWidth = 3.2;
+    for (let s = 0; s < rays; s++) {
+      const a = (s / rays) * Math.PI * 2;
+      wm.beginPath();
+      wm.moveTo(px, py);
+      wm.lineTo(px + Math.cos(a) * maxR, py + Math.sin(a) * maxR);
+      wm.stroke();
+    }
+    for (let r = 24; r < maxR; r += 26) {
+      wm.lineWidth = 2.3;
+      wm.strokeStyle = 'rgba(225, 222, 212, 0.72)';
+      wm.beginPath();
+      for (let s = 0; s <= rays; s++) {
+        const a0 = (s / rays) * Math.PI * 2;
+        const a1 = ((s + 1) / rays) * Math.PI * 2;
+        const x0 = px + Math.cos(a0) * r;
+        const y0 = py + Math.sin(a0) * r;
+        const x1 = px + Math.cos(a1) * r;
+        const y1 = py + Math.sin(a1) * r;
+        const mx = px + Math.cos((a0 + a1) * 0.5) * r * 0.86;
+        const my = py + Math.sin((a0 + a1) * 0.5) * r * 0.86;
+        if (s === 0) wm.moveTo(x0, y0);
+        wm.quadraticCurveTo(mx, my, x1, y1);
+      }
+      wm.stroke();
+    }
+  };
+  drawWebPatch(170, 180, 185, 12);
+  drawWebPatch(360, 340, 170, 10);
+  const atticWebMat = finalizeTexture(wmCanvas, renderer, true, 1.2, 1.8);
+
   return {
     woodCounter,
     woodBump,
@@ -263,6 +402,9 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
     conveyorReturn,
     cuttingBoard,
     contactShadow,
+    atticWood,
+    cobweb,
+    atticWebMat,
     dispose: () => {
       woodCounter.dispose();
       woodBump.dispose();
@@ -274,6 +416,9 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
       conveyorReturn.dispose();
       cuttingBoard.dispose();
       contactShadow.dispose();
+      atticWood.dispose();
+      cobweb.dispose();
+      atticWebMat.dispose();
     },
   };
 }

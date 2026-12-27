@@ -10,7 +10,7 @@ export type GameState =
 
 export type MouseId = 'gray' | 'cream' | 'brown' | 'white';
 
-export type StageId = 'kitchen' | 'living' | 'classic';
+export type StageId = 'kitchen' | 'living' | 'classic' | 'kitchen2' | 'attic';
 
 export type ObstacleKind =
   | 'spoon'
@@ -77,6 +77,7 @@ export interface HudMouseMarker {
   hasCheese: boolean;
   isPlayer: boolean;
   finishedReturn: boolean;
+  eaten?: boolean;
 }
 
 export interface EventBanner {
@@ -116,4 +117,7 @@ export interface HudSnapshot {
   stageNameJa: string;
   boostActive: boolean;
   livingCourseReady: boolean;
+  kitchen2CourseReady: boolean;
+  collectedGoldenCoin: boolean;
+  collectedGoldenCheese: boolean;
 }

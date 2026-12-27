@@ -28,6 +28,7 @@ export interface CourseObstacle {
   extraParts?: THREE.Object3D[];
   collectedOutbound?: boolean;
   collectedReturn?: boolean;
+  statusLabel?: string;
 }
 
 export interface ObstacleTickResult {
@@ -115,8 +116,8 @@ export function updateObstacles(
         const map = obs.scrollMat?.map;
         if (map && !scrolledConveyorMaps.has(map)) {
           scrolledConveyorMaps.add(map);
-          const scrollDir = isReturn ? -1 : 1;
-          map.offset.y -= dt * (isReturn ? 1.9 : 1.55) * scrollDir;
+          // Keep exact same scroll direction (-Z) on return — only belt color changes!
+          map.offset.y -= dt * (isReturn ? 1.9 : 1.55);
         }
         break;
       }
@@ -211,7 +212,7 @@ export function evaluateObstacleCollisions(
       if (dz <= obs.halfD + 1.0 && y < 3.6) {
         const pushDir = isReturn ? -obs.direction : obs.direction;
         result.fanForceX += pushDir * (isReturn ? 5.6 : 3.9);
-        result.statusTag = 'ファンの風！';
+        result.statusTag = obs.statusLabel ?? 'ファンの風！';
       }
       continue;
     }
@@ -230,6 +231,7 @@ export function evaluateObstacleCollisions(
     if (obs.kind === 'cheeseRiver') {
       if (dz <= obs.halfD && y < 0.48) {
         result.inCheeseRiver = true;
+        if (obs.statusLabel) result.statusTag = obs.statusLabel;
       }
       continue;
     }
@@ -291,9 +293,10 @@ export function evaluateObstacleCollisions(
     }
   }
 
-  // Standing on an elevated platform avoids the cheese river below!
+  // Standing on an elevated platform avoids the cheese river / sticky spiderweb below!
   if (result.supportY > 0.35) {
     result.inCheeseRiver = false;
+    if (result.statusTag === 'クモの巣！') result.statusTag = null;
   } else if (result.inCheeseRiver && !result.statusTag) {
     result.statusTag = 'チーズの川！';
   }

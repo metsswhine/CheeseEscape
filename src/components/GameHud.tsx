@@ -103,8 +103,13 @@ export function GameHud({
                     left: `${Math.max(2, Math.min(98, m.progress * 100))}%`,
                     width: m.isPlayer ? 13 : 9,
                     height: m.isPlayer ? 13 : 9,
-                    backgroundColor: m.color,
-                    border: m.isPlayer ? '2px solid #1f1610' : '1px solid rgba(31,22,16,0.7)',
+                    backgroundColor: m.eaten ? '#3a1616' : m.color,
+                    border: m.eaten
+                      ? '1.5px solid #ff4d4d'
+                      : m.isPlayer
+                        ? '2px solid #1f1610'
+                        : '1px solid rgba(31,22,16,0.7)',
+                    opacity: m.eaten ? 0.55 : 1,
                     zIndex: m.isPlayer ? 5 : 2,
                   }}
                 />
@@ -130,7 +135,10 @@ export function GameHud({
               {hud.statusTag && (
                 <span
                   className={
-                    hud.statusTag === '減速トラップ！'
+                    hud.statusTag === '減速トラップ！' ||
+                    hud.statusTag === 'ぶつかった！' ||
+                    hud.statusTag === '逆走コンベア' ||
+                    hud.statusTag === 'クモの巣！'
                       ? 'text-[#ff7b61]'
                       : hud.boostActive
                         ? 'text-[#ffd54a]'
@@ -138,6 +146,17 @@ export function GameHud({
                   }
                 >
                   {hud.statusTag}
+                </span>
+              )}
+              {!hud.statusTag && (hud.collectedGoldenCoin || hud.collectedGoldenCheese) && (
+                <span className="text-[#ffd54a]">
+                  {[
+                    hud.collectedGoldenCoin ? 'Gコイン' : '',
+                    hud.collectedGoldenCheese ? 'Gチーズ' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {' 獲得'}
                 </span>
               )}
             </div>

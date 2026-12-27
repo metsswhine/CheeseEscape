@@ -41,6 +41,14 @@ export class MouseCharacter {
   private rig: ProceduralLimbRig | null = null;
   private carryBlend = 0;
 
+  // Expressive distressed / sad / pained face overlay (shown when near-captured or eaten)
+  private distressGroup: THREE.Group | null = null;
+  private tearMeshes: THREE.Mesh[] = [];
+  private smileMeshes: THREE.Object3D[] = [];
+  private eyeSparkleMeshes: THREE.Object3D[] = [];
+  private isDistressed = false;
+  private distressTime = 0;
+
   // Dynamic runner state
   public laneIndex = 1;
   public offsetX = 0; // continuous lateral offset relative to track centerX(z)
@@ -65,6 +73,8 @@ export class MouseCharacter {
   public jumpCooldown = 0;
   public cheeseClaimOrder = 0;
   public finishOrder = 0;
+  public eaten = false;
+  public eatenTimer = 0;
   public animTime = 0;
   public laneRoll = 0;
 
@@ -136,11 +146,21 @@ export class MouseCharacter {
     const furKeywords = ['fur', 'ear shadow', 'coat', 'body', 'hair'];
     const preserveKeywords = ['eye', 'tooth', 'teeth', 'mouth', 'nose', 'pad', 'warm pink', 'sparkle'];
 
+    let headBone: THREE.Object3D | null = null;
     cloned.traverse((obj) => {
+      if (obj.name === 'Head' && (obj as THREE.Bone).isBone) {
+        headBone = obj;
+      }
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        if (mesh.name.includes('Mouse Smile') || mesh.name.includes('Mouse_Smile')) {
+          this.smileMeshes.push(mesh);
+        }
+        if (mesh.name.includes('Eye Sparkle') || mesh.name.includes('Eye_Sparkle')) {
+          this.eyeSparkleMeshes.push(mesh);
+        }
         if (!this.profile.isPlayer && mesh.material) {
           const cloneMat = (m: THREE.Material) => {
             const c = m.clone();
@@ -165,6 +185,7 @@ export class MouseCharacter {
     });
 
     this.modelContainer.add(cloned);
+    this.buildDistressFaceGLB(cloned, headBone);
 
     // Set up AnimationMixer & prefer EXACT clip names first (Idle, Run, Jump, CarryCheese, Celebrate)
     if (gltf.animations && gltf.animations.length > 0) {
@@ -368,7 +389,137 @@ export class MouseCharacter {
     tailGroup.add(tailMesh);
     bodyGroup.add(tailGroup);
 
+    this.buildDistressFaceProcedural(headGroup);
     return { bodyGroup, headGroup, armL, armR, legL, legR, tailGroup, earL, earR };
+  }
+
+  private buildDistressFaceGLB(cloned: THREE.Group, headBone: THREE.Object3D | null): void {
+    // Place sad/pained overlay precisely onto the HeroMouse_v2.glb front face
+    // Face rest coords (unscaled GLB): Eyes (±0.29, 1.56, -1.08), Smile (0, 1.05, -1.21)
+    const parentTarget = headBone ?? this.modelContainer;
+    cloned.updateMatrixWorld(true);
+    const group = new THREE.Group();
+    group.name = 'mouse_distress_face';
+    group.visible = false;
+
+    const browMat = new THREE.MeshBasicMaterial({ color: 0x261614 });
+    const winceMat = new THREE.MeshBasicMaterial({ color: 0x1e1110 });
+    const frownMat = new THREE.MeshBasicMaterial({ color: 0x5c1a24 });
+    const tearMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9de6ff,
+      emissive: 0x4cc3f0,
+      emissiveIntensity: 0.45,
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.08,
+      clearcoat: 1.0,
+    });
+
+    // Helper: add a tiny mesh at GLB-rest coordinates transformed into parentTarget's local frame
+    const tempWorld = new THREE.Vector3();
+    const toLocal = (gx: number, gy: number, gz: number): THREE.Vector3 => {
+      tempWorld.set(gx, gy, gz);
+      cloned.localToWorld(tempWorld);
+      return parentTarget.worldToLocal(tempWorld.clone());
+    };
+
+    // Drooping sorrowful ハの字 eyebrows above each eye
+    for (const side of [-1, 1] as const) {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.065, 0.06), browMat);
+      brow.position.copy(toLocal(side * 0.28, 1.82, -1.08));
+      brow.rotation.z = side * -0.46; // sloped down outward = pleading/sad!
+      group.add(brow);
+
+      // Squeezed-shut pained ＞ ＜ eye wince bars
+      const wTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.07), winceMat);
+      wTop.position.copy(toLocal(side * 0.29, 1.61, -1.11));
+      wTop.rotation.z = side * 0.36;
+      group.add(wTop);
+
+      const wBot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.055, 0.07), winceMat);
+      wBot.position.copy(toLocal(side * 0.29, 1.50, -1.11));
+      wBot.rotation.z = side * -0.36;
+      group.add(wBot);
+
+      // Glistening teardrop swelling below each outer eye corner
+      const tear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), tearMat);
+      tear.scale.set(0.85, 1.38, 0.72);
+      tear.position.copy(toLocal(side * 0.42, 1.40, -1.09));
+      tear.userData.baseY = tear.position.y;
+      group.add(tear);
+      this.tearMeshes.push(tear);
+    }
+
+    // Downturned trembling sad frown mouth over smile area
+    const frown = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.036, 8, 16, Math.PI), frownMat);
+    frown.position.copy(toLocal(0, 0.99, -1.24));
+    group.add(frown);
+
+    // Match scale when attached under a bone vs container
+    parentTarget.add(group);
+    this.distressGroup = group;
+  }
+
+  private buildDistressFaceProcedural(headGroup: THREE.Group): void {
+    const group = new THREE.Group();
+    group.name = 'mouse_distress_face_proc';
+    group.visible = false;
+
+    const browMat = new THREE.MeshBasicMaterial({ color: 0x261614 });
+    const frownMat = new THREE.MeshBasicMaterial({ color: 0x5c1a24 });
+    const tearMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9de6ff,
+      emissive: 0x4cc3f0,
+      emissiveIntensity: 0.45,
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.08,
+    });
+
+    for (const side of [-1, 1] as const) {
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.025), browMat);
+      brow.position.set(side * 0.14, 0.14, -0.29);
+      brow.rotation.z = side * -0.46;
+      group.add(brow);
+
+      const wTop = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.02, 0.025), browMat);
+      wTop.position.set(side * 0.145, 0.068, -0.31);
+      wTop.rotation.z = side * 0.36;
+      group.add(wTop);
+
+      const wBot = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.02, 0.025), browMat);
+      wBot.position.set(side * 0.145, 0.032, -0.31);
+      wBot.rotation.z = side * -0.36;
+      group.add(wBot);
+
+      const tear = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), tearMat);
+      tear.scale.set(0.85, 1.38, 0.72);
+      tear.position.set(side * 0.2, 0.0, -0.29);
+      tear.userData.baseY = tear.position.y;
+      group.add(tear);
+      this.tearMeshes.push(tear);
+    }
+
+    const frown = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 6, 12, Math.PI), frownMat);
+    frown.position.set(0, -0.13, -0.38);
+    group.add(frown);
+
+    headGroup.add(group);
+    this.distressGroup = group;
+  }
+
+  public setDistressed(active: boolean): void {
+    if (this.isDistressed === active) return;
+    this.isDistressed = active;
+    if (this.distressGroup) {
+      this.distressGroup.visible = active;
+    }
+    for (const s of this.smileMeshes) {
+      s.visible = !active;
+    }
+    for (const sp of this.eyeSparkleMeshes) {
+      sp.visible = !active;
+    }
   }
 
   public setAnimState(next: MouseAnimState): void {
@@ -391,12 +542,18 @@ export class MouseCharacter {
     baseSpeed = COURSE_CONFIG.baseOutboundSpeed,
     facingY = 0,
   ): void {
-    this.animTime += dt * (animState === 'run' || animState === 'carry' ? 11.8 : 4.2);
+    const isRunningState = animState === 'run' || animState === 'carry';
+    const hustleFreq = animState === 'carry' ? 23.5 : animState === 'run' ? 20.5 : 4.2;
+    this.animTime += dt * hustleFreq;
+    if (this.isDistressed) {
+      this.distressTime += dt;
+    }
     this.setAnimState(animState);
 
     if (this.mixer) {
-      const rate = animState === 'run' || animState === 'carry'
-        ? THREE.MathUtils.clamp(this.speed / Math.max(0.5, baseSpeed), 0.75, 1.55)
+      const baseRate = animState === 'carry' ? 2.05 : animState === 'run' ? 1.82 : 1.0;
+      const rate = isRunningState
+        ? THREE.MathUtils.clamp((this.speed / Math.max(0.5, baseSpeed)) * baseRate, 1.4, 2.65)
         : 1.0;
       this.mixer.timeScale = rate;
       this.mixer.update(dt);
@@ -409,19 +566,21 @@ export class MouseCharacter {
     if (this.rig) {
       const s = Math.sin(this.animTime);
       const c = Math.cos(this.animTime);
-      const isRunning = animState === 'run' || animState === 'carry';
+      const isRunning = isRunningState;
 
       if (isRunning) {
-        this.rig.bodyGroup.position.y = 0.56 + Math.abs(s) * 0.14;
-        this.rig.bodyGroup.rotation.x = 0.12 - this.carryBlend * 0.08 + c * 0.05;
-        this.rig.legL.rotation.x = s * 0.92;
-        this.rig.legR.rotation.x = -s * 0.92;
-        this.rig.tailGroup.rotation.y = Math.sin(this.animTime * 0.7) * 0.42;
-        this.rig.earL.rotation.x = Math.PI / 2 - 0.18 + Math.abs(s) * 0.14;
-        this.rig.earR.rotation.x = Math.PI / 2 - 0.18 + Math.abs(c) * 0.14;
+        this.rig.bodyGroup.position.y = 0.56 + Math.abs(s) * 0.22;
+        this.rig.bodyGroup.rotation.x = 0.22 - this.carryBlend * 0.08 + c * 0.08;
+        this.rig.bodyGroup.rotation.z = s * 0.07;
+        this.rig.legL.rotation.x = s * 1.18;
+        this.rig.legR.rotation.x = -s * 1.18;
+        this.rig.tailGroup.rotation.y = Math.sin(this.animTime * 1.15) * 0.65;
+        this.rig.earL.rotation.x = Math.PI / 2 - 0.26 + Math.abs(s) * 0.24;
+        this.rig.earR.rotation.x = Math.PI / 2 - 0.26 + Math.abs(c) * 0.24;
       } else if (animState === 'jump') {
         this.rig.bodyGroup.position.y = 0.62;
         this.rig.bodyGroup.rotation.x = -0.18;
+        this.rig.bodyGroup.rotation.z = 0;
         this.rig.legL.rotation.x = 0.65;
         this.rig.legR.rotation.x = -0.45;
         this.rig.tailGroup.rotation.x = -0.35;
@@ -429,21 +588,32 @@ export class MouseCharacter {
         this.rig.bodyGroup.position.y = 0.56 + Math.abs(Math.sin(this.animTime * 1.6)) * 0.34;
         this.rig.bodyGroup.rotation.x = -0.08;
         this.rig.bodyGroup.rotation.y = Math.sin(this.animTime * 0.8) * 0.3;
+        this.rig.bodyGroup.rotation.z = 0;
         this.rig.legL.rotation.x = Math.sin(this.animTime * 1.6) * 0.4;
         this.rig.legR.rotation.x = -Math.sin(this.animTime * 1.6) * 0.4;
       } else {
         this.rig.bodyGroup.position.y = 0.56 + s * 0.025;
         this.rig.bodyGroup.rotation.x = 0;
         this.rig.bodyGroup.rotation.y = 0;
+        this.rig.bodyGroup.rotation.z = 0;
         this.rig.legL.rotation.x = 0;
         this.rig.legR.rotation.x = 0;
         this.rig.tailGroup.rotation.y = Math.sin(this.animTime * 0.55) * 0.25;
       }
 
+      if (this.isDistressed) {
+        // Droop ears flat in fear & recoil head slightly back
+        this.rig.earL.rotation.x = Math.PI / 2 + 0.45;
+        this.rig.earR.rotation.x = Math.PI / 2 + 0.45;
+        this.rig.headGroup.rotation.x = -0.22 + Math.sin(this.distressTime * 36) * 0.06;
+      } else {
+        this.rig.headGroup.rotation.x = 0;
+      }
+
       // Arms smoothly raise overhead to cradle Cheese_v1.glb!
-      const runArmL = isRunning ? -s * 0.8 : 0;
-      const runArmR = isRunning ? s * 0.8 : 0;
-      const carryArmX = Math.PI - 0.36 + (isRunning ? Math.abs(s) * 0.08 : 0);
+      const runArmL = isRunning ? -s * 1.05 : 0;
+      const runArmR = isRunning ? s * 1.05 : 0;
+      const carryArmX = Math.PI - 0.36 + (isRunning ? Math.abs(s) * 0.14 : 0);
       const celebrateArmX = Math.PI - 0.2 + Math.sin(this.animTime * 2) * 0.22;
 
       if (animState === 'celebrate') {
@@ -459,14 +629,53 @@ export class MouseCharacter {
       }
     }
 
-    // Update position & squash/stretch/lane bank
+    // Animate trembling tear droplets when distressed
+    if (this.isDistressed) {
+      const pulse = 1 + Math.sin(this.distressTime * 28) * 0.14;
+      for (const tear of this.tearMeshes) {
+        const baseY = (tear.userData.baseY as number) ?? tear.position.y;
+        const drip = (this.distressTime * 0.18) % 0.16;
+        tear.position.y = baseY - drip;
+        tear.scale.set(0.85 * pulse, 1.38 * pulse, 0.72);
+      }
+    }
+
+    // Update position & squash/stretch/lane bank + frantic hustle & distressed shudder!
     this.root.position.set(this.x, this.y, this.z);
     const zSign = Math.cos(facingY) >= 0 ? 1 : -1;
-    this.modelContainer.rotation.z = this.laneRoll * zSign;
-    if (this.bumpTimer > 0) {
-      this.modelContainer.rotation.y = facingY + Math.sin(this.bumpTimer * 32) * 0.28;
+    const trembleX = this.isDistressed ? Math.sin(this.distressTime * 52) * 0.065 : 0;
+    this.modelContainer.position.x = trembleX;
+
+    if (animState === 'celebrate') {
+      // Triumphant joyful victory hop + proud sway (works vividly for both GLB & procedural mice!)
+      const hop = Math.abs(Math.sin(this.animTime * 1.35)) * 0.34;
+      this.modelContainer.position.y = hop;
+      this.modelContainer.rotation.x = 0;
+      this.modelContainer.rotation.z = Math.sin(this.animTime * 0.9) * 0.085;
+      this.modelContainer.rotation.y = facingY + Math.sin(this.animTime * 0.68) * 0.24;
+    } else if (isRunningState) {
+      // Energetic frantic scurrying bob + sprint forward lean + quick hustle wiggle!
+      const bobAmp = animState === 'carry' ? 0.13 : 0.11;
+      this.modelContainer.position.y = Math.abs(Math.sin(this.animTime)) * bobAmp;
+      this.modelContainer.rotation.x = this.isDistressed
+        ? -0.22 // recoiling in pain/fear!
+        : (animState === 'carry' ? 0.1 : 0.12) * zSign;
+      this.modelContainer.rotation.z =
+        this.laneRoll * zSign + Math.sin(this.animTime * 0.95) * (this.isDistressed ? 0.095 : 0.048);
+      if (this.bumpTimer > 0) {
+        this.modelContainer.rotation.y = facingY + Math.sin(this.bumpTimer * 32) * 0.28;
+      } else {
+        this.modelContainer.rotation.y = THREE.MathUtils.damp(this.modelContainer.rotation.y, facingY, 14, dt);
+      }
     } else {
-      this.modelContainer.rotation.y = THREE.MathUtils.damp(this.modelContainer.rotation.y, facingY, 12, dt);
+      this.modelContainer.position.y = 0;
+      this.modelContainer.rotation.x = this.isDistressed ? -0.18 : 0;
+      this.modelContainer.rotation.z = this.laneRoll * zSign;
+      if (this.bumpTimer > 0) {
+        this.modelContainer.rotation.y = facingY + Math.sin(this.bumpTimer * 32) * 0.28;
+      } else {
+        this.modelContainer.rotation.y = THREE.MathUtils.damp(this.modelContainer.rotation.y, facingY, 12, dt);
+      }
     }
 
     // Keep contact shadow anchored on the ground below the mouse
@@ -512,8 +721,15 @@ export class MouseCharacter {
     this.jumpCooldown = 0;
     this.cheeseClaimOrder = 0;
     this.finishOrder = 0;
+    this.eaten = false;
+    this.eatenTimer = 0;
+    this.distressTime = 0;
+    this.setDistressed(false);
     this.laneRoll = 0;
     this.carryBlend = 0;
+    this.root.visible = true;
+    this.root.scale.setScalar(1);
+    this.modelContainer.position.set(0, 0, 0);
     this.modelContainer.rotation.set(0, 0, 0);
     this.root.position.set(this.x, this.y, this.z);
   }

@@ -202,6 +202,13 @@ export class CheeseSystem {
     });
   }
 
+  public detachCheeseFromMouse(mouseId: string): void {
+    const cheese = this.attached.get(mouseId);
+    if (!cheese) return;
+    if (cheese.parent) cheese.parent.remove(cheese);
+    this.attached.delete(mouseId);
+  }
+
   public clearAllCarried(): void {
     this.attached.forEach((cheese) => {
       if (cheese.parent) cheese.parent.remove(cheese);

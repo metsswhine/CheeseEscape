@@ -6,10 +6,12 @@ import type { ModelInspection, ModelSlot } from './types';
 export interface LoadedGLBAssets {
   course: GLTF | null;
   courseLiving: GLTF | null;
+  courseKitchen2: GLTF | null;
   mouse: GLTF | null;
   cheese: GLTF | null;
   inspections: Record<ModelSlot, ModelInspection>;
   livingInspection: ModelInspection;
+  kitchen2Inspection: ModelInspection;
 }
 
 const OBSTACLE_KEYWORDS: Record<string, string[]> = {
@@ -153,6 +155,7 @@ export class GameModelLoader {
     const result: LoadedGLBAssets = {
       course: null,
       courseLiving: null,
+      courseKitchen2: null,
       mouse: null,
       cheese: null,
       inspections: {
@@ -163,6 +166,12 @@ export class GameModelLoader {
       livingInspection: {
         slot: 'course',
         expectedFilename: STAGE_CONFIGS.living.filename,
+        status: 'loading',
+        sourceLabel: '検索中...',
+      },
+      kitchen2Inspection: {
+        slot: 'course',
+        expectedFilename: STAGE_CONFIGS.kitchen2.filename,
         status: 'loading',
         sourceLabel: '検索中...',
       },
@@ -259,6 +268,55 @@ export class GameModelLoader {
           }
         }
         result.livingInspection = {
+          slot: 'course',
+          expectedFilename: spec.filename,
+          status: 'missing',
+          sourceLabel: '未添付',
+          errorMessage: `${spec.filename} が見つかりません`,
+        };
+      })(),
+      // Also load Stage 4 (Kitchen Race Detailed GLB) in parallel!
+      (async () => {
+        const spec = STAGE_CONFIGS.kitchen2;
+        for (const candidateUrl of spec.paths) {
+          const buf = await fetchGLBIfPresent(candidateUrl);
+          if (!buf) continue;
+          try {
+            const gltf = await this.parseArrayBuffer(buf, '');
+            const inspection = {
+              ...inspectGLTF('course', gltf, candidateUrl),
+              expectedFilename: spec.filename,
+            };
+            if (!inspection.meshCount || inspection.meshCount === 0) {
+              result.kitchen2Inspection = {
+                ...inspection,
+                status: 'error',
+                errorMessage: `${spec.filename} の中身が空です`,
+              };
+              return;
+            }
+            gltf.scene.traverse((obj) => {
+              if ((obj as THREE.Mesh).isMesh) {
+                obj.castShadow = false;
+                obj.receiveShadow = true;
+              }
+            });
+            result.courseKitchen2 = gltf;
+            result.kitchen2Inspection = inspection;
+            console.info(`[CHEESE ESCAPE] Loaded Stage 4 ${spec.filename} from ${candidateUrl}`, inspection);
+            return;
+          } catch (err) {
+            result.kitchen2Inspection = {
+              slot: 'course',
+              expectedFilename: spec.filename,
+              status: 'error',
+              sourceLabel: candidateUrl,
+              errorMessage: `GLB解析に失敗しました: ${err instanceof Error ? err.message : String(err)}`,
+            };
+            return;
+          }
+        }
+        result.kitchen2Inspection = {
           slot: 'course',
           expectedFilename: spec.filename,
           status: 'missing',
