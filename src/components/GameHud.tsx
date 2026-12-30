@@ -1,5 +1,19 @@
+import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, ArrowUp, Volume2, VolumeX, Box } from 'lucide-react';
 import type { HudSnapshot } from '../game/types';
+import mouseGrayImg from '../assets/images/mouse_closeup_gray_1798362514465.jpg';
+import mouseCreamImg from '../assets/images/mouse_closeup_cream_1798362516567.jpg';
+import mouseBrownImg from '../assets/images/mouse_closeup_brown_1798362517565.jpg';
+import mouseWhiteImg from '../assets/images/mouse_closeup_white_1798362518082.jpg';
+import cheeseHeroImg from '../assets/images/cheese_closeup_hero_1798362516875.jpg';
+
+const CUTIN_IMAGES = [
+  mouseGrayImg,
+  mouseCreamImg,
+  mouseBrownImg,
+  mouseWhiteImg,
+  cheeseHeroImg,
+];
 
 interface GameHudProps {
   hud: HudSnapshot;
@@ -25,6 +39,14 @@ export function GameHud({
 }: GameHudProps) {
   const isReturn = hud.phase === 'return';
   const showControls = hud.gameState === 'outbound' || hud.gameState === 'return';
+
+  // Warm browser image cache so countdown cut-ins appear with zero hitch on frame 1
+  useEffect(() => {
+    CUTIN_IMAGES.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, []);
 
   return (
     <>
@@ -123,11 +145,22 @@ export function GameHud({
             <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold">
               {hud.catActive ? (
                 <span className={hud.catDanger > 0.55 ? 'text-[#ff7b61]' : 'text-[#f3d4a8]'}>
-                  ネコとの距離 <span className="font-num">{hud.catDistance.toFixed(1)}m</span>
+                  {hud.stageId === 'jungle'
+                    ? 'トラとの距離'
+                    : hud.stageId === 'oldhouse'
+                      ? '化け猫との距離'
+                      : 'ネコとの距離'}{' '}
+                  <span className="font-num">{hud.catDistance.toFixed(1)}m</span>
                 </span>
               ) : hud.gameState === 'return' && !hud.catActive ? (
                 <span className="text-[#ffd043]">
-                  チーズ獲得 <span className="font-num">{hud.cheeseClaimedCount}/{hud.totalMice}</span>匹（全員獲得でネコ出現！）
+                  チーズ獲得 <span className="font-num">{hud.cheeseClaimedCount}/{hud.totalMice}</span>匹（全員獲得で
+                  {hud.stageId === 'jungle'
+                    ? 'トラ出現！'
+                    : hud.stageId === 'oldhouse'
+                      ? '化け猫出現！'
+                      : 'ネコ出現！'}
+                  ）
                 </span>
               ) : (
                 <span />
@@ -144,7 +177,13 @@ export function GameHud({
                     hud.statusTag === '金魚すくい！' ||
                     hud.statusTag === '泡のおふろ！' ||
                     hud.statusTag === '呪いのぬかるみ！' ||
-                    hud.statusTag === 'こぼれたジュース！'
+                    hud.statusTag === 'こぼれたジュース！' ||
+                    hud.statusTag === 'あま〜いシロップ！' ||
+                    hud.statusTag === 'こおりの割れ目！' ||
+                    hud.statusTag === '泥ぬま！' ||
+                    hud.statusTag === '妖怪のよどみ！' ||
+                    hud.statusTag === 'あつい湯気と泡！' ||
+                    hud.statusTag === 'ふかふかの服の山！'
                       ? 'text-[#ff7b61]'
                       : hud.boostActive
                         ? 'text-[#ffd54a]'
@@ -170,11 +209,122 @@ export function GameHud({
         </div>
       </div>
 
-      {/* Countdown Overlay */}
+      {/* Countdown Overlay + Dramatic Character & Cheese Cut-ins */}
       {hud.gameState === 'countdown' && hud.countdownValue > 0 && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
-          <div className="font-display text-8xl sm:text-9xl font-bold text-[#ffd043] drop-shadow-[0_6px_18px_rgba(30,18,8,0.85)]">
-            {hud.countdownValue}
+        <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+          {/* Subtle dramatic darkening vignette to make cut-ins pop over the 3D scene */}
+          <div
+            className="absolute inset-0 transition-opacity duration-200"
+            style={{
+              background:
+                hud.countdownValue === 1
+                  ? 'radial-gradient(circle at center, rgba(245,179,1,0.22) 0%, rgba(16,10,6,0.58) 72%)'
+                  : 'radial-gradient(circle at center, rgba(16,10,6,0.08) 25%, rgba(16,10,6,0.52) 100%)',
+            }}
+          />
+
+          {/* Count 3: Top-Left (マックス / Player) & Bottom-Right (オリバー) */}
+          {hud.countdownValue === 3 && (
+            <>
+              <div
+                key="cutin-3-tl"
+                className="anim-cutin-tl absolute top-24 left-3 sm:top-24 sm:left-8 md:left-14 w-36 h-36 sm:w-52 sm:h-52 md:w-64 md:h-64 rounded-3xl overflow-hidden border-[3px] border-[#ffd54a] shadow-[0_14px_38px_rgba(0,0,0,0.68)] bg-gradient-to-br from-[#2b384a] to-[#111824]"
+              >
+                <img
+                  src={mouseGrayImg}
+                  alt="マックス（あなた）のアップ"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pt-6 pb-2">
+                  <div className="flex items-baseline gap-1.5 text-xs sm:text-sm font-black text-[#fff8ee]">
+                    <span>マックス</span>
+                    <span className="text-[10px] sm:text-xs font-bold text-[#ffd54a]">あなた</span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                key="cutin-3-br"
+                className="anim-cutin-br absolute bottom-10 right-3 sm:bottom-12 sm:right-8 md:right-14 w-36 h-36 sm:w-52 sm:h-52 md:w-64 md:h-64 rounded-3xl overflow-hidden border-[3px] border-[#f3d8a8] shadow-[0_14px_38px_rgba(0,0,0,0.68)] bg-gradient-to-br from-[#59401f] to-[#24170a]"
+              >
+                <img
+                  src={mouseCreamImg}
+                  alt="オリバーのアップ"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pt-6 pb-2 text-right">
+                  <span className="text-xs sm:text-sm font-black text-[#fff8ee]">オリバー</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Count 2: Bottom-Left (レオ) & Top-Right (ミリー) */}
+          {hud.countdownValue === 2 && (
+            <>
+              <div
+                key="cutin-2-bl"
+                className="anim-cutin-bl absolute bottom-10 left-3 sm:bottom-12 sm:left-8 md:left-14 w-36 h-36 sm:w-52 sm:h-52 md:w-64 md:h-64 rounded-3xl overflow-hidden border-[3px] border-[#e08a4c] shadow-[0_14px_38px_rgba(0,0,0,0.68)] bg-gradient-to-br from-[#5e2d18] to-[#241008]"
+              >
+                <img
+                  src={mouseBrownImg}
+                  alt="レオのアップ"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pt-6 pb-2">
+                  <span className="text-xs sm:text-sm font-black text-[#fff8ee]">レオ</span>
+                </div>
+              </div>
+
+              <div
+                key="cutin-2-tr"
+                className="anim-cutin-tr absolute top-24 right-3 sm:top-24 sm:right-8 md:right-14 w-36 h-36 sm:w-52 sm:h-52 md:w-64 md:h-64 rounded-3xl overflow-hidden border-[3px] border-[#cbe0ff] shadow-[0_14px_38px_rgba(0,0,0,0.68)] bg-gradient-to-br from-[#233352] to-[#11192e]"
+              >
+                <img
+                  src={mouseWhiteImg}
+                  alt="ミリーのアップ"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pt-6 pb-2 text-right">
+                  <span className="text-xs sm:text-sm font-black text-[#fff8ee]">ミリー</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Count 1: Dramatic Golden Cheese Close-Up centered right behind the "1"! */}
+          {hud.countdownValue === 1 && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                key="cutin-1-cheese"
+                className="anim-cutin-cheese relative w-60 h-60 sm:w-80 sm:h-80 md:w-96 md:h-96 rounded-[2rem] overflow-hidden border-4 border-[#ffd54a] shadow-[0_0_64px_rgba(255,204,51,0.62),0_18px_46px_rgba(0,0,0,0.75)] bg-gradient-to-br from-[#523007] to-[#1f1204]"
+              >
+                <img
+                  src={cheeseHeroImg}
+                  alt="黄金チーズのアップ"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15" />
+              </div>
+            </div>
+          )}
+
+          {/* Preserved Center Countdown Numeral floating cleanly on top */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div
+              key={`cd-num-${hud.countdownValue}`}
+              className="anim-countdown-num font-display text-8xl sm:text-9xl font-bold text-[#ffd043] drop-shadow-[0_6px_18px_rgba(30,18,8,0.92)]"
+              style={{
+                WebkitTextStroke: '3px rgba(68, 36, 4, 0.72)',
+              }}
+            >
+              {hud.countdownValue}
+            </div>
           </div>
         </div>
       )}

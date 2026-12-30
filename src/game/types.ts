@@ -21,7 +21,14 @@ export type StageId =
   | 'matsuri'
   | 'bathroom'
   | 'graveyard'
-  | 'supermarket';
+  | 'supermarket'
+  | 'amusement'
+  | 'f1'
+  | 'ice'
+  | 'jungle'
+  | 'oldhouse'
+  | 'ofuro'
+  | 'closet';
 
 export type ObstacleKind =
   | 'spoon'
@@ -131,4 +138,6 @@ export interface HudSnapshot {
   kitchen2CourseReady: boolean;
   collectedGoldenCoin: boolean;
   collectedGoldenCheese: boolean;
+  targetTimeSec: number;
+  lastRaceStars: import('./progress').RaceStarAward | null;
 }

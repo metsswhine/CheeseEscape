@@ -19,6 +19,7 @@ import { GameModelLoader, type LoadedGLBAssets } from './modelLoader';
 import { MouseCharacter, type MouseAnimState } from './mouseCharacter';
 import { evaluateObstacleCollisions, updateObstacles } from './obstacles';
 import { PlayerInput } from './playerInput';
+import { computeStageTargetTime, recordRaceStars, type RaceStarAward } from './progress';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import type {
   CheeseAttachConfig,
@@ -100,6 +101,7 @@ export class CheeseEscapeEngine {
   // Game state
   private stageId: StageId = 'kitchen';
   private heldButtonDir = 0;
+  private iceSlideVx: number[] = [0, 0, 0, 0];
   private gameState: GameState = 'title';
   private phase: 'outbound' | 'return' = 'outbound';
   private countdownTimer = 0;
@@ -118,6 +120,7 @@ export class CheeseEscapeEngine {
   private catDanger = 0;
   private bestTimeSec: number | null = null;
   private finalRank = 1;
+  private lastRaceStars: RaceStarAward | null = null;
   private caughtDistanceLeft = 0;
   private cheeseConfig: CheeseAttachConfig = { ...DEFAULT_CHEESE_ATTACH_CONFIG };
   private timeScale = 1.0;
@@ -417,7 +420,14 @@ export class CheeseEscapeEngine {
       this.stageId === 'matsuri' ||
       this.stageId === 'bathroom' ||
       this.stageId === 'graveyard' ||
-      this.stageId === 'supermarket'
+      this.stageId === 'supermarket' ||
+      this.stageId === 'amusement' ||
+      this.stageId === 'f1' ||
+      this.stageId === 'ice' ||
+      this.stageId === 'jungle' ||
+      this.stageId === 'oldhouse' ||
+      this.stageId === 'ofuro' ||
+      this.stageId === 'closet'
     ) {
       this.coursePivot.remove(this.course.group);
       this.course.dispose();
@@ -430,6 +440,9 @@ export class CheeseEscapeEngine {
         -this.course.courseLength,
       );
       this.cat.root.scale.setScalar(1.0);
+      this.cat.setVariant(
+        this.stageId === 'jungle' ? 'tiger' : this.stageId === 'oldhouse' ? 'bakeneko' : 'cat',
+      );
       return;
     }
 
@@ -463,6 +476,7 @@ export class CheeseEscapeEngine {
               ? 0.68
               : 1.0,
       );
+      this.cat.setVariant('cat');
     }
   }
 
@@ -492,6 +506,16 @@ export class CheeseEscapeEngine {
     if (this.stageId === 'living' && this.course.isUsingGLB) return 8.8;
     if (this.stageId === 'kitchen2' && this.course.isUsingGLB) return 9.0;
     return this.course.isUsingGLB ? 4.4 : COURSE_CONFIG.baseReturnSpeed;
+  }
+
+  private get activeTargetTimeSec(): number {
+    return computeStageTargetTime(
+      this.stageId,
+      this.course.courseLength,
+      this.course.isUsingGLB,
+      this.activeBaseOutboundSpeed,
+      this.activeBaseReturnSpeed,
+    );
   }
 
   private get activeCatStartGap(): number {
@@ -613,7 +637,21 @@ export class CheeseEscapeEngine {
                   ? 0xbfd0f2
                   : this.stageId === 'supermarket'
                     ? 0xffffff
-                    : 0xfff1d6,
+                    : this.stageId === 'amusement'
+                      ? 0xffe9c2
+                      : this.stageId === 'f1'
+                        ? 0xeef4ff
+                        : this.stageId === 'ice'
+                          ? 0xe6f6ff
+                          : this.stageId === 'jungle'
+                            ? 0xfff0c4
+                            : this.stageId === 'oldhouse'
+                              ? 0xcbd2e8
+                              : this.stageId === 'ofuro'
+                                ? 0xfff7e6
+                                : this.stageId === 'closet'
+                                  ? 0xffe4bd
+                                  : 0xfff1d6,
     );
     this.keyLight.intensity =
       this.stageId === 'attic'
@@ -630,7 +668,21 @@ export class CheeseEscapeEngine {
                   ? 2.1
                   : this.stageId === 'supermarket'
                     ? 2.3
-                    : 2.15;
+                    : this.stageId === 'amusement'
+                      ? 2.25
+                      : this.stageId === 'f1'
+                        ? 2.4
+                        : this.stageId === 'ice'
+                          ? 2.25
+                          : this.stageId === 'jungle'
+                            ? 2.35
+                            : this.stageId === 'oldhouse'
+                              ? 1.95
+                              : this.stageId === 'ofuro'
+                                ? 2.25
+                                : this.stageId === 'closet'
+                                  ? 2.2
+                                  : 2.15;
 
     const lanes = [1, 0, 2, 1];
     const zOffsets = [0, -1.6, -1.3, -2.8];
@@ -645,6 +697,10 @@ export class CheeseEscapeEngine {
       m.x = this.course.getCenterX(m.z) + ox;
     });
     this.cat.reset();
+    this.cat.setVariant(
+      this.stageId === 'jungle' ? 'tiger' : this.stageId === 'oldhouse' ? 'bakeneko' : 'cat',
+    );
+    this.iceSlideVx.fill(0);
     this.catDistance = this.activeCatStartGap;
     this.catDanger = 0;
     this.timeScale = 1.0;
@@ -698,7 +754,21 @@ export class CheeseEscapeEngine {
                   ? 0xbfd0f2
                   : this.stageId === 'supermarket'
                     ? 0xffffff
-                    : 0xfff1d6,
+                    : this.stageId === 'amusement'
+                      ? 0xffe9c2
+                      : this.stageId === 'f1'
+                        ? 0xeef4ff
+                        : this.stageId === 'ice'
+                          ? 0xe6f6ff
+                          : this.stageId === 'jungle'
+                            ? 0xfff0c4
+                            : this.stageId === 'oldhouse'
+                              ? 0xcbd2e8
+                              : this.stageId === 'ofuro'
+                                ? 0xfff7e6
+                                : this.stageId === 'closet'
+                                  ? 0xffe4bd
+                                  : 0xfff1d6,
     );
     this.keyLight.intensity =
       this.stageId === 'attic'
@@ -715,7 +785,21 @@ export class CheeseEscapeEngine {
                   ? 2.1
                   : this.stageId === 'supermarket'
                     ? 2.3
-                    : 2.15;
+                    : this.stageId === 'amusement'
+                      ? 2.25
+                      : this.stageId === 'f1'
+                        ? 2.4
+                        : this.stageId === 'ice'
+                          ? 2.25
+                          : this.stageId === 'jungle'
+                            ? 2.35
+                            : this.stageId === 'oldhouse'
+                              ? 1.95
+                              : this.stageId === 'ofuro'
+                                ? 2.25
+                                : this.stageId === 'closet'
+                                  ? 2.2
+                                  : 2.15;
 
     this.runElapsedSec = 0;
     this.outboundSec = 0;
@@ -724,11 +808,16 @@ export class CheeseEscapeEngine {
     this.finishCounter = 0;
     this.statusTag = null;
     this.banner = null;
+    this.lastRaceStars = null;
     this.catDistance = this.activeCatStartGap;
     this.catDanger = 0;
     this.timeScale = 1.0;
     this.heldButtonDir = 0;
+    this.iceSlideVx.fill(0);
     this.cat.reset();
+    this.cat.setVariant(
+      this.stageId === 'jungle' ? 'tiger' : this.stageId === 'oldhouse' ? 'bakeneko' : 'cat',
+    );
     this.placeRandomGoldenItems();
 
     // Line up all 4 mice neatly at the starting line
@@ -746,8 +835,9 @@ export class CheeseEscapeEngine {
     });
 
     this.gameState = 'countdown';
-    this.countdownTimer = 2.6;
-    this.countdownLastInt = 4;
+    this.countdownTimer = 3.0;
+    this.countdownLastInt = 3;
+    this.sound.playCountdown(false);
     this.sound.setBgmMode('outbound');
     this.cameraRig.snapTo(cx0, 5.2, 9.0, cx0, 1.6, -14);
     this.emitHud(true);
@@ -929,7 +1019,21 @@ export class CheeseEscapeEngine {
             ? 0xdba8d8
             : this.stageId === 'supermarket'
               ? 0xfff0dd
-              : 0xffd2a0,
+              : this.stageId === 'amusement'
+                ? 0xffcc9c
+                : this.stageId === 'f1'
+                  ? 0xdbe8ff
+                  : this.stageId === 'ice'
+                    ? 0xbad9f5
+                    : this.stageId === 'jungle'
+                      ? 0xf7d8a8
+                      : this.stageId === 'oldhouse'
+                        ? 0xbda8e0
+                        : this.stageId === 'ofuro'
+                          ? 0xe8f0ee
+                          : this.stageId === 'closet'
+                            ? 0xffcf9e
+                            : 0xffd2a0,
     );
     this.keyLight.intensity =
       this.stageId === 'matsuri'
@@ -940,7 +1044,21 @@ export class CheeseEscapeEngine {
             ? 2.0
             : this.stageId === 'supermarket'
               ? 2.1
-              : 1.95;
+              : this.stageId === 'amusement'
+                ? 2.1
+                : this.stageId === 'f1'
+                  ? 2.25
+                  : this.stageId === 'ice'
+                    ? 2.05
+                    : this.stageId === 'jungle'
+                      ? 2.15
+                      : this.stageId === 'oldhouse'
+                        ? 1.9
+                        : this.stageId === 'ofuro'
+                          ? 2.05
+                          : this.stageId === 'closet'
+                            ? 2.0
+                            : 1.95;
 
     this.sound.playCatAppear();
     this.sound.setBgmMode('tension');
@@ -960,7 +1078,13 @@ export class CheeseEscapeEngine {
       0,
       1,
     );
-    this.showBanner('ドカーン！ネコ出現！', '全力でスタートへ逃げろ！', 'cat', 2.2);
+    const chaserBanner =
+      this.stageId === 'jungle'
+        ? 'ドカーン！トラ出現！'
+        : this.stageId === 'oldhouse'
+          ? 'ドカーン！化け猫出現！'
+          : 'ドカーン！ネコ出現！';
+    this.showBanner(chaserBanner, '全力でスタートへ逃げろ！', 'cat', 2.2);
     this.emitHud(true);
   }
 
@@ -1080,7 +1204,18 @@ export class CheeseEscapeEngine {
           constantCatSpeed,
           false,
           this.course.getCenterX(this.cat.z),
+          this.stageId === 'ice',
         );
+        if (this.stageId === 'ice' && Math.abs(this.cat.slideVx) > 2.2 && Math.random() < dt * 16) {
+          this.spawnBurst(
+            this.cat.x + (Math.random() - 0.5) * 2.8,
+            0.35,
+            this.cat.z + 1.2,
+            0xeef9ff,
+            2,
+            3.8,
+          );
+        }
         const scaledDanger = THREE.MathUtils.clamp(
           1 - (catRes.distance - CAT_CONFIG.catchDistance) / this.activeCatDangerRange,
           0,
@@ -1112,13 +1247,33 @@ export class CheeseEscapeEngine {
           }
         }
 
+        // Open jaws WIDE while sprinting whenever closing in on ANY live mouse (player or rival)!
+        let minPreyDist = 99;
+        for (const m of this.mice) {
+          if (m.eaten || m.finishedReturn || !m.hasCheese) continue;
+          const dAhead = m.z - this.cat.z;
+          if (dAhead >= -0.5 && dAhead < minPreyDist) minPreyDist = dAhead;
+        }
+        const targetPreOpen = THREE.MathUtils.clamp(
+          1 - (minPreyDist - (CAT_CONFIG.catchDistance + 0.6)) / 9.5,
+          0,
+          1,
+        );
+        this.cat.preOpenAmount = THREE.MathUtils.damp(this.cat.preOpenAmount, targetPreOpen, 11.0, rawDt);
+
         // Cat devours ANY rival mouse it catches — WITHOUT slowing down!
         for (const m of this.mice) {
           if (m.profile.isPlayer || m.eaten || m.finishedReturn || !m.hasCheese) continue;
           if (m.z - this.cat.z <= CAT_CONFIG.catchDistance + 0.35) {
             this.eatMouse(m);
             this.cameraRig.addShake(0.28);
-            this.showBanner(`${m.profile.nameJa}が食べられた！`, '黒猫は止まらない！', 'cat', 1.5);
+            const chaserName =
+              this.stageId === 'jungle'
+                ? '巨大トラ'
+                : this.stageId === 'oldhouse'
+                  ? '化け猫'
+                  : '黒猫';
+            this.showBanner(`${m.profile.nameJa}が食べられた！`, `${chaserName}は止まらない！`, 'cat', 1.5);
           }
         }
 
@@ -1215,6 +1370,7 @@ export class CheeseEscapeEngine {
       const centerX = this.course.getCenterX(m.z);
 
       // AI decisions for rivals (smooth continuous steering relative to track centerline!)
+      const isIce = this.stageId === 'ice';
       if (!m.profile.isPlayer) {
         const decision = updateRivalAI(
           m,
@@ -1225,16 +1381,40 @@ export class CheeseEscapeEngine {
           this.course.getCenterX,
           wallW,
         );
-        m.offsetX = THREE.MathUtils.clamp(
-          THREE.MathUtils.damp(
-            m.offsetX,
-            m.targetOffsetX,
-            COURSE_CONFIG.laneSwitchRate * m.profile.laneShiftSpeed * 0.75,
+        if (isIce) {
+          const dx = m.targetOffsetX - m.offsetX;
+          this.iceSlideVx[i] += dx * 8.6 * dt;
+          this.iceSlideVx[i] = THREE.MathUtils.damp(this.iceSlideVx[i], 0, 2.0, dt);
+          this.iceSlideVx[i] = THREE.MathUtils.clamp(this.iceSlideVx[i], -14.0, 14.0);
+          m.offsetX += this.iceSlideVx[i] * dt;
+          if (m.offsetX < -wallW) {
+            m.offsetX = -wallW;
+            if (this.iceSlideVx[i] < 0) this.iceSlideVx[i] *= -0.35;
+          } else if (m.offsetX > wallW) {
+            m.offsetX = wallW;
+            if (this.iceSlideVx[i] > 0) this.iceSlideVx[i] *= -0.35;
+          }
+          m.laneRoll = THREE.MathUtils.damp(
+            m.laneRoll,
+            THREE.MathUtils.clamp(-this.iceSlideVx[i] * 0.044, -0.44, 0.44),
+            12,
             dt,
-          ),
-          -wallW,
-          wallW,
-        );
+          );
+          if (m.grounded && Math.abs(this.iceSlideVx[i]) > 2.4 && Math.random() < dt * 10) {
+            this.spawnBurst(m.x, 0.2, m.z, 0xeef9ff, 1, 2.6);
+          }
+        } else {
+          m.offsetX = THREE.MathUtils.clamp(
+            THREE.MathUtils.damp(
+              m.offsetX,
+              m.targetOffsetX,
+              COURSE_CONFIG.laneSwitchRate * m.profile.laneShiftSpeed * 0.75,
+              dt,
+            ),
+            -wallW,
+            wallW,
+          );
+        }
         m.x = centerX + m.offsetX;
         if (decision.wantJump && m.grounded) {
           m.vy = COURSE_CONFIG.jumpVelocity;
@@ -1244,27 +1424,53 @@ export class CheeseEscapeEngine {
         // Player smooth continuous steering (drag + held arrow/WASD/touch button!)
         if (holdAxis !== 0) {
           const isCurved = this.stageId === 'living' || this.stageId === 'kitchen2';
-          const lateralSpeed = COURSE_CONFIG.keyMoveSpeed * (isCurved ? 0.78 : 1.0);
+          const lateralSpeed = COURSE_CONFIG.keyMoveSpeed * (isCurved ? 0.78 : isIce ? 1.15 : 1.0);
           m.targetOffsetX = THREE.MathUtils.clamp(
             m.targetOffsetX + holdAxis * lateralSpeed * dt,
             -wallW,
             wallW,
           );
         }
-        const prevOffset = m.offsetX;
-        m.offsetX = THREE.MathUtils.clamp(
-          THREE.MathUtils.damp(m.offsetX, m.targetOffsetX, 16.0, dt),
-          -wallW,
-          wallW,
-        );
-        m.x = centerX + m.offsetX;
-        const deltaOffset = m.offsetX - prevOffset;
-        m.laneRoll = THREE.MathUtils.damp(
-          m.laneRoll,
-          THREE.MathUtils.clamp(-(deltaOffset / Math.max(0.008, dt)) * 0.04, -0.34, 0.34),
-          12,
-          dt,
-        );
+        if (isIce) {
+          // Slippery ice drift physics: glide smoothly with inertia & kick up snow spray!
+          const dx = m.targetOffsetX - m.offsetX;
+          this.iceSlideVx[i] += dx * 11.2 * dt;
+          this.iceSlideVx[i] = THREE.MathUtils.damp(this.iceSlideVx[i], 0, 1.85, dt);
+          this.iceSlideVx[i] = THREE.MathUtils.clamp(this.iceSlideVx[i], -16.5, 16.5);
+          m.offsetX += this.iceSlideVx[i] * dt;
+          if (m.offsetX < -wallW) {
+            m.offsetX = -wallW;
+            if (this.iceSlideVx[i] < 0) this.iceSlideVx[i] *= -0.35;
+          } else if (m.offsetX > wallW) {
+            m.offsetX = wallW;
+            if (this.iceSlideVx[i] > 0) this.iceSlideVx[i] *= -0.35;
+          }
+          m.x = centerX + m.offsetX;
+          m.laneRoll = THREE.MathUtils.damp(
+            m.laneRoll,
+            THREE.MathUtils.clamp(-this.iceSlideVx[i] * 0.048, -0.46, 0.46),
+            12,
+            dt,
+          );
+          if (m.grounded && Math.abs(this.iceSlideVx[i]) > 2.2 && Math.random() < dt * 18) {
+            this.spawnBurst(m.x, 0.22, m.z, 0xeef9ff, 1, 3.0);
+          }
+        } else {
+          const prevOffset = m.offsetX;
+          m.offsetX = THREE.MathUtils.clamp(
+            THREE.MathUtils.damp(m.offsetX, m.targetOffsetX, 16.0, dt),
+            -wallW,
+            wallW,
+          );
+          m.x = centerX + m.offsetX;
+          const deltaOffset = m.offsetX - prevOffset;
+          m.laneRoll = THREE.MathUtils.damp(
+            m.laneRoll,
+            THREE.MathUtils.clamp(-(deltaOffset / Math.max(0.008, dt)) * 0.04, -0.34, 0.34),
+            12,
+            dt,
+          );
+        }
       }
 
       // Obstacle & gimmick evaluation in course coordinates
@@ -1416,6 +1622,12 @@ export class CheeseEscapeEngine {
           this.finalRank = m.finishOrder;
           this.gameState = 'clear';
           this.saveBestTime(this.runElapsedSec);
+          this.lastRaceStars = recordRaceStars(
+            this.stageId,
+            this.finalRank,
+            this.runElapsedSec,
+            this.activeTargetTimeSec,
+          );
           this.sound.playClear();
           this.spawnBurst(m.x, 2.5, m.z, 0xffd23f, 28, 7.5);
           this.showBanner('脱出成功！', `${this.finalRank}位でゴール！`, 'clear', 4.0);
@@ -1601,7 +1813,14 @@ export class CheeseEscapeEngine {
       this.stageId === 'matsuri' ||
       this.stageId === 'bathroom' ||
       this.stageId === 'graveyard' ||
-      this.stageId === 'supermarket';
+      this.stageId === 'supermarket' ||
+      this.stageId === 'amusement' ||
+      this.stageId === 'f1' ||
+      this.stageId === 'ice' ||
+      this.stageId === 'jungle' ||
+      this.stageId === 'oldhouse' ||
+      this.stageId === 'ofuro' ||
+      this.stageId === 'closet';
     const builtinCourseInspection = {
       slot: 'course' as ModelSlot,
       expectedFilename: '(内蔵コース)',
@@ -1621,7 +1840,21 @@ export class CheeseEscapeEngine {
                     ? '内蔵ネズミの墓場コース'
                     : this.stageId === 'supermarket'
                       ? '内蔵スーパーマーケットコース'
-                      : '内蔵ホールウェイコース',
+                      : this.stageId === 'amusement'
+                        ? '内蔵遊園地コース'
+                        : this.stageId === 'f1'
+                          ? '内蔵F1サーキットコース'
+                          : this.stageId === 'ice'
+                            ? '内蔵氷の世界コース'
+                            : this.stageId === 'jungle'
+                              ? '内蔵ジャングルコース'
+                              : this.stageId === 'oldhouse'
+                                ? '内蔵古い日本家屋コース'
+                                : this.stageId === 'ofuro'
+                                  ? '内蔵お風呂場コース'
+                                  : this.stageId === 'closet'
+                                    ? '内蔵クローゼットコース'
+                                    : '内蔵ホールウェイコース',
     };
     const models = this.glbAssets
       ? {
@@ -1688,6 +1921,8 @@ export class CheeseEscapeEngine {
       kitchen2CourseReady: !!this.glbAssets?.courseKitchen2,
       collectedGoldenCoin: this.collectedGoldenCoin,
       collectedGoldenCheese: this.collectedGoldenCheese,
+      targetTimeSec: this.activeTargetTimeSec,
+      lastRaceStars: this.lastRaceStars,
     });
   }
 

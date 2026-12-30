@@ -26,6 +26,19 @@ export interface ProceduralTextureSet {
   graveMire: THREE.CanvasTexture;
   marketFloor: THREE.CanvasTexture;
   marketSpill: THREE.CanvasTexture;
+  amusementBrick: THREE.CanvasTexture;
+  amusementSyrup: THREE.CanvasTexture;
+  f1Asphalt: THREE.CanvasTexture;
+  iceSurface: THREE.CanvasTexture;
+  iceSlush: THREE.CanvasTexture;
+  jungleDirt: THREE.CanvasTexture;
+  jungleMud: THREE.CanvasTexture;
+  oldhouseTatami: THREE.CanvasTexture;
+  oldhouseMire: THREE.CanvasTexture;
+  ofuroFloor: THREE.CanvasTexture;
+  ofuroSteamPool: THREE.CanvasTexture;
+  closetWood: THREE.CanvasTexture;
+  closetLaundry: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -718,6 +731,368 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
   }
   const marketSpill = finalizeTexture(mkSpillCanvas, renderer, true, 1.2, 1.5);
 
+  // 24. Pastel Festive Theme Park Brick Promenade (Amusement Park)
+  const amBrickCanvas = document.createElement('canvas');
+  amBrickCanvas.width = 512;
+  amBrickCanvas.height = 512;
+  const amb = amBrickCanvas.getContext('2d')!;
+  amb.fillStyle = '#e7d7c8';
+  amb.fillRect(0, 0, 512, 512);
+  const ambColors = ['#f6e4d5', '#edd0be', '#f7dfd0', '#e3c8d4', '#f8ebd2'];
+  for (let row = 0; row < 8; row++) {
+    const off = row % 2 === 0 ? 0 : 32;
+    for (let col = -1; col < 9; col++) {
+      amb.fillStyle = ambColors[(row * 3 + col + 10) % ambColors.length];
+      amb.fillRect(col * 64 + off + 3, row * 64 + 3, 58, 58);
+    }
+  }
+  // Cheerful carnival gold-trim side borders
+  amb.fillStyle = '#f5b301';
+  amb.fillRect(0, 0, 14, 512);
+  amb.fillRect(498, 0, 14, 512);
+  const amusementBrick = finalizeTexture(amBrickCanvas, renderer, true, 1.0, 22);
+
+  // 25. Sticky Pink Cotton-Candy Syrup Puddle (Amusement Park slow zone)
+  const amSyrupCanvas = document.createElement('canvas');
+  amSyrupCanvas.width = 512;
+  amSyrupCanvas.height = 512;
+  const ams = amSyrupCanvas.getContext('2d')!;
+  const amsGrad = ams.createRadialGradient(256, 256, 24, 256, 256, 290);
+  amsGrad.addColorStop(0, '#ff99cc');
+  amsGrad.addColorStop(0.65, '#ff5c9e');
+  amsGrad.addColorStop(1, '#d6337b');
+  ams.fillStyle = amsGrad;
+  ams.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 20; i++) {
+    const px = ((i * 83) % 440) + 36;
+    const py = ((i * 137) % 440) + 36;
+    const pr = 12 + (i % 4) * 9;
+    ams.fillStyle = i % 2 === 0 ? 'rgba(255, 245, 252, 0.52)' : 'rgba(255, 224, 110, 0.36)';
+    ams.beginPath();
+    ams.arc(px, py, pr, 0, Math.PI * 2);
+    ams.fill();
+  }
+  const amusementSyrup = finalizeTexture(amSyrupCanvas, renderer, true, 1.2, 1.5);
+
+  // 26. F1 Circuit Tarmac with Alternating Red-White Rumble Curbs & Dashed Lane Markings
+  const f1TrackCanvas = document.createElement('canvas');
+  f1TrackCanvas.width = 512;
+  f1TrackCanvas.height = 512;
+  const f1c = f1TrackCanvas.getContext('2d')!;
+  f1c.fillStyle = '#2c313b';
+  f1c.fillRect(0, 0, 512, 512);
+  // Subtle coarse racing tarmac grain
+  for (let i = 0; i < 480; i++) {
+    const gx = (i * 73) % 512;
+    const gy = (i * 139) % 512;
+    f1c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.12)';
+    f1c.fillRect(gx, gy, 3, 3);
+  }
+  // Subtle tire rubber racing groove lines
+  f1c.fillStyle = 'rgba(12, 14, 18, 0.24)';
+  f1c.fillRect(110, 0, 32, 512);
+  f1c.fillRect(240, 0, 32, 512);
+  f1c.fillRect(370, 0, 32, 512);
+  // Crisp dashed white lane dividers
+  f1c.fillStyle = 'rgba(248, 250, 252, 0.85)';
+  for (let y = 0; y < 512; y += 128) {
+    f1c.fillRect(174, y + 18, 8, 68);
+    f1c.fillRect(330, y + 18, 8, 68);
+  }
+  // Iconic alternating red & white rumble curbs on BOTH edges!
+  for (let y = 0; y < 512; y += 64) {
+    f1c.fillStyle = (y / 64) % 2 === 0 ? '#e62e2e' : '#f8f9fa';
+    f1c.fillRect(0, y, 28, 64);
+    f1c.fillRect(484, y, 28, 64);
+  }
+  // Crisp white edge lines inside curbs
+  f1c.fillStyle = '#f8f9fa';
+  f1c.fillRect(28, 0, 6, 512);
+  f1c.fillRect(478, 0, 6, 512);
+  const f1Asphalt = finalizeTexture(f1TrackCanvas, renderer, true, 1.0, 26);
+
+  // 27. Glossy Crystalline Glacier Ice Runway (Stage 14 Ice World)
+  const iceSurfCanvas = document.createElement('canvas');
+  iceSurfCanvas.width = 512;
+  iceSurfCanvas.height = 512;
+  const ic = iceSurfCanvas.getContext('2d')!;
+  const icGrad = ic.createLinearGradient(0, 0, 512, 512);
+  icGrad.addColorStop(0, '#c8efff');
+  icGrad.addColorStop(0.5, '#e8faff');
+  icGrad.addColorStop(1, '#a9e2fc');
+  ic.fillStyle = icGrad;
+  ic.fillRect(0, 0, 512, 512);
+  // Crisp white diagonal glossy sheen bands
+  ic.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  for (let i = -2; i < 6; i++) {
+    ic.beginPath();
+    ic.moveTo(i * 120, 0);
+    ic.lineTo(i * 120 + 48, 0);
+    ic.lineTo(i * 120 + 180, 512);
+    ic.lineTo(i * 120 + 132, 512);
+    ic.closePath();
+    ic.fill();
+  }
+  // Subtle frost fracture hairlines
+  ic.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ic.lineWidth = 2;
+  for (let k = 0; k < 10; k++) {
+    const sx = (k * 97) % 480;
+    const sy = (k * 131) % 480;
+    ic.beginPath();
+    ic.moveTo(sx, sy);
+    ic.lineTo(sx + 28, sy + 22);
+    ic.lineTo(sx + 18, sy + 52);
+    ic.stroke();
+  }
+  // Snowy frost trim edges
+  ic.fillStyle = '#f8fdff';
+  ic.fillRect(0, 0, 18, 512);
+  ic.fillRect(494, 0, 18, 512);
+  const iceSurface = finalizeTexture(iceSurfCanvas, renderer, true, 1.0, 22);
+
+  // 28. Freezing Icy Water Crevice Puddle (Stage 14 slow zone)
+  const icePoolCanvas = document.createElement('canvas');
+  icePoolCanvas.width = 512;
+  icePoolCanvas.height = 512;
+  const ip = icePoolCanvas.getContext('2d')!;
+  const ipGrad = ip.createLinearGradient(0, 0, 512, 512);
+  ipGrad.addColorStop(0, '#13507a');
+  ipGrad.addColorStop(0.5, '#1d73a3');
+  ipGrad.addColorStop(1, '#103e66');
+  ip.fillStyle = ipGrad;
+  ip.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 16; i++) {
+    const fx = ((i * 89) % 440) + 36;
+    const fy = ((i * 149) % 440) + 36;
+    ip.fillStyle = 'rgba(218, 246, 255, 0.45)';
+    ip.beginPath();
+    ip.ellipse(fx, fy, 26 + (i % 3) * 14, 14 + (i % 2) * 8, i * 0.4, 0, Math.PI * 2);
+    ip.fill();
+  }
+  const iceSlush = finalizeTexture(icePoolCanvas, renderer, true, 1.2, 1.5);
+
+  // 29. Tropical Jungle Dirt & Mossy Trail (Stage 15)
+  const jgDirtCanvas = document.createElement('canvas');
+  jgDirtCanvas.width = 512;
+  jgDirtCanvas.height = 512;
+  const jd = jgDirtCanvas.getContext('2d')!;
+  jd.fillStyle = '#6c4d2d';
+  jd.fillRect(0, 0, 512, 512);
+  // Warm packed earth streaks
+  for (let i = 0; i < 65; i++) {
+    const dx = (i * 73) % 512;
+    const dy = (i * 139) % 512;
+    jd.fillStyle = i % 3 === 0 ? 'rgba(132, 95, 52, 0.36)' : i % 3 === 1 ? 'rgba(64, 42, 20, 0.32)' : 'rgba(92, 118, 48, 0.28)';
+    jd.beginPath();
+    jd.ellipse(dx, dy, 16 + (i % 5) * 8, 12 + (i % 4) * 6, i * 0.6, 0, Math.PI * 2);
+    jd.fill();
+  }
+  // Scattered tiny pebbles & fallen leaves
+  for (let i = 0; i < 42; i++) {
+    const px = (i * 113 + 27) % 480 + 16;
+    const py = (i * 89 + 41) % 480 + 16;
+    jd.fillStyle = i % 4 === 0 ? '#4d8a32' : i % 4 === 1 ? '#8fa644' : '#9c8b75';
+    jd.beginPath();
+    jd.ellipse(px, py, 5 + (i % 4) * 2, 3 + (i % 2) * 2, i * 0.9, 0, Math.PI * 2);
+    jd.fill();
+  }
+  // Lush mossy trim borders on both sides of trail
+  const jgEdgeL = jd.createLinearGradient(0, 0, 54, 0);
+  jgEdgeL.addColorStop(0, '#2d5c22');
+  jgEdgeL.addColorStop(1, 'rgba(45, 92, 34, 0)');
+  jd.fillStyle = jgEdgeL;
+  jd.fillRect(0, 0, 54, 512);
+  const jgEdgeR = jd.createLinearGradient(458, 0, 512, 0);
+  jgEdgeR.addColorStop(0, 'rgba(45, 92, 34, 0)');
+  jgEdgeR.addColorStop(1, '#2d5c22');
+  jd.fillStyle = jgEdgeR;
+  jd.fillRect(458, 0, 54, 512);
+  const jungleDirt = finalizeTexture(jgDirtCanvas, renderer, true, 1.0, 24);
+
+  // 30. Jungle Mud Swamp Slow Zone (Stage 15)
+  const jgMudCanvas = document.createElement('canvas');
+  jgMudCanvas.width = 512;
+  jgMudCanvas.height = 512;
+  const jm = jgMudCanvas.getContext('2d')!;
+  const jmGrad = jm.createLinearGradient(0, 0, 512, 512);
+  jmGrad.addColorStop(0, '#3a2b17');
+  jmGrad.addColorStop(0.5, '#4b381e');
+  jmGrad.addColorStop(1, '#2e2212');
+  jm.fillStyle = jmGrad;
+  jm.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 20; i++) {
+    const mx = ((i * 97) % 440) + 36;
+    const my = ((i * 151) % 440) + 36;
+    jm.fillStyle = i % 2 === 0 ? 'rgba(92, 118, 42, 0.34)' : 'rgba(26, 18, 8, 0.42)';
+    jm.beginPath();
+    jm.ellipse(mx, my, 24 + (i % 4) * 14, 16 + (i % 3) * 10, i * 0.5, 0, Math.PI * 2);
+    jm.fill();
+  }
+  const jungleMud = finalizeTexture(jgMudCanvas, renderer, true, 1.2, 1.6);
+
+  // 31. Dilapidated Aged Tatami & Worn Wood Borders (Stage 16 - Old Japanese House)
+  const ohTatamiCanvas = document.createElement('canvas');
+  ohTatamiCanvas.width = 512;
+  ohTatamiCanvas.height = 512;
+  const ot = ohTatamiCanvas.getContext('2d')!;
+  // Base aged straw yellow-brown
+  ot.fillStyle = '#8b7b4f';
+  ot.fillRect(0, 0, 512, 512);
+  // Individual tatami mat grid (2 across, 2 tall)
+  for (let my = 0; my < 2; my++) {
+    for (let mx = 0; mx < 2; mx++) {
+      const bx = mx * 256;
+      const by = my * 256;
+      ot.fillStyle = (mx + my) % 2 === 0 ? '#897a4f' : '#7b6c45';
+      ot.fillRect(bx + 10, by + 10, 236, 236);
+      // Woven igusa straw lines
+      for (let line = 12; line < 244; line += 4) {
+        ot.fillStyle = line % 8 === 0 ? 'rgba(58, 48, 28, 0.16)' : 'rgba(195, 178, 122, 0.12)';
+        ot.fillRect(bx + 10, by + line, 236, 1.5);
+      }
+      // Damp eerie stains & age spots
+      ot.fillStyle = 'rgba(42, 34, 22, 0.28)';
+      ot.beginPath();
+      ot.ellipse(bx + 80 + mx * 64, by + 110 + my * 42, 48, 32, 0.4, 0, Math.PI * 2);
+      ot.fill();
+      // Worn dark cloth heri border
+      ot.strokeStyle = '#29221d';
+      ot.lineWidth = 14;
+      ot.strokeRect(bx + 7, by + 7, 242, 242);
+      ot.strokeStyle = '#47362b';
+      ot.lineWidth = 2;
+      ot.strokeRect(bx + 14, by + 14, 228, 228);
+    }
+  }
+  // Scuffed wood floorboards running along edges of corridor
+  ot.fillStyle = '#33241a';
+  ot.fillRect(0, 0, 28, 512);
+  ot.fillRect(484, 0, 28, 512);
+  ot.fillStyle = '#1f150f';
+  ot.fillRect(28, 0, 3, 512);
+  ot.fillRect(481, 0, 3, 512);
+  const oldhouseTatami = finalizeTexture(ohTatamiCanvas, renderer, true, 1.0, 22);
+
+  // 32. Haunted Dark Damp Floor / Ectoplasm Mire (Stage 16 slow zone)
+  const ohMireCanvas = document.createElement('canvas');
+  ohMireCanvas.width = 512;
+  ohMireCanvas.height = 512;
+  const om = ohMireCanvas.getContext('2d')!;
+  const omGrad = om.createRadialGradient(256, 256, 24, 256, 256, 360);
+  omGrad.addColorStop(0, '#3e215c');
+  omGrad.addColorStop(0.55, '#1d1c2e');
+  omGrad.addColorStop(1, '#120e17');
+  om.fillStyle = omGrad;
+  om.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 18; i++) {
+    const ox = ((i * 83) % 440) + 36;
+    const oy = ((i * 137) % 440) + 36;
+    om.fillStyle = i % 2 === 0 ? 'rgba(110, 224, 200, 0.22)' : 'rgba(148, 86, 214, 0.28)';
+    om.beginPath();
+    om.ellipse(ox, oy, 28 + (i % 3) * 14, 15 + (i % 2) * 10, i * 0.7, 0, Math.PI * 2);
+    om.fill();
+  }
+  const oldhouseMire = finalizeTexture(ohMireCanvas, renderer, true, 1.2, 1.5);
+
+  // 33. Japanese Bathhouse Slate & Hinoki Drain Floor (Stage 17 - お風呂場)
+  const ofFloorCanvas = document.createElement('canvas');
+  ofFloorCanvas.width = 512;
+  ofFloorCanvas.height = 512;
+  const off = ofFloorCanvas.getContext('2d')!;
+  off.fillStyle = '#536264';
+  off.fillRect(0, 0, 512, 512);
+  // Warm Japanese bath stone tile grid
+  const ofTile = 64;
+  for (let ty = 0; ty < 8; ty++) {
+    for (let tx = 0; tx < 8; tx++) {
+      const shade = (tx + ty) % 2 === 0 ? '#5c6d6f' : '#4f5e60';
+      off.fillStyle = shade;
+      off.fillRect(tx * ofTile + 2, ty * ofTile + 2, ofTile - 4, ofTile - 4);
+      // Subtle wet specular stone fleck
+      off.fillStyle = 'rgba(220, 244, 242, 0.08)';
+      off.fillRect(tx * ofTile + 6, ty * ofTile + 6, ofTile - 18, 6);
+    }
+  }
+  // Hinoki cypress duckboard edge strips along both sides
+  off.fillStyle = '#c89b62';
+  off.fillRect(0, 0, 32, 512);
+  off.fillRect(480, 0, 32, 512);
+  off.fillStyle = '#8b6232';
+  off.fillRect(32, 0, 4, 512);
+  off.fillRect(476, 0, 4, 512);
+  const ofuroFloor = finalizeTexture(ofFloorCanvas, renderer, true, 1.0, 24);
+
+  // 34. Steamy Warm Aqua Bathwater & Soap Swirl Pool (Stage 17 slow zone)
+  const ofPoolCanvas = document.createElement('canvas');
+  ofPoolCanvas.width = 512;
+  ofPoolCanvas.height = 512;
+  const ofp = ofPoolCanvas.getContext('2d')!;
+  const ofpGrad = ofp.createLinearGradient(0, 0, 512, 512);
+  ofpGrad.addColorStop(0, '#58c0c4');
+  ofpGrad.addColorStop(0.5, '#7de0db');
+  ofpGrad.addColorStop(1, '#49aab0');
+  ofp.fillStyle = ofpGrad;
+  ofp.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 24; i++) {
+    const px = ((i * 89) % 440) + 36;
+    const py = ((i * 137) % 440) + 36;
+    ofp.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.56)' : 'rgba(220, 255, 250, 0.34)';
+    ofp.beginPath();
+    ofp.arc(px, py, 14 + (i % 4) * 9, 0, Math.PI * 2);
+    ofp.fill();
+  }
+  const ofuroSteamPool = finalizeTexture(ofPoolCanvas, renderer, true, 1.2, 1.5);
+
+  // 35. Warm Cedar Walk-In Closet Hardwood Floor (Stage 18 - クローゼット)
+  const clWoodCanvas = document.createElement('canvas');
+  clWoodCanvas.width = 512;
+  clWoodCanvas.height = 512;
+  const clw = clWoodCanvas.getContext('2d')!;
+  const clPlankCount = 8;
+  const clPlankW = 512 / clPlankCount;
+  const clTones = ['#8b5a36', '#7e4f2d', '#986640', '#734728', '#8e5e38', '#9b6b45'];
+  for (let i = 0; i < clPlankCount; i++) {
+    clw.fillStyle = clTones[i % clTones.length];
+    clw.fillRect(i * clPlankW, 0, clPlankW, 512);
+    for (let g = 0; g < 22; g++) {
+      clw.strokeStyle = g % 2 === 0 ? 'rgba(54, 28, 12, 0.22)' : 'rgba(235, 196, 150, 0.1)';
+      clw.lineWidth = 1.5;
+      const gx = i * clPlankW + ((g * 17) % clPlankW);
+      clw.beginPath();
+      clw.moveTo(gx, 0);
+      clw.lineTo(gx + Math.sin(g) * 5, 512);
+      clw.stroke();
+    }
+    clw.fillStyle = 'rgba(42, 22, 10, 0.45)';
+    clw.fillRect(i * clPlankW, 0, 2, 512);
+  }
+  // Subtle cream runner carpet edge trim
+  clw.fillStyle = '#e5d5bc';
+  clw.fillRect(0, 0, 22, 512);
+  clw.fillRect(490, 0, 22, 512);
+  const closetWood = finalizeTexture(clWoodCanvas, renderer, true, 1.0, 22);
+
+  // 36. Soft Tangled Fabric / Laundry Pile Slow Zone (Stage 18 slow zone)
+  const clPileCanvas = document.createElement('canvas');
+  clPileCanvas.width = 512;
+  clPileCanvas.height = 512;
+  const clp = clPileCanvas.getContext('2d')!;
+  clp.fillStyle = '#384666';
+  clp.fillRect(0, 0, 512, 512);
+  const clothColors = ['#d96b6b', '#e6c57a', '#5f8fc4', '#86b89a', '#f2e8d5', '#a97bbd'];
+  for (let i = 0; i < 28; i++) {
+    clp.fillStyle = clothColors[i % clothColors.length];
+    clp.globalAlpha = 0.78;
+    const rx = ((i * 97) % 440) + 36;
+    const ry = ((i * 143) % 440) + 36;
+    clp.beginPath();
+    clp.ellipse(rx, ry, 42 + (i % 4) * 16, 22 + (i % 3) * 12, i * 0.55, 0, Math.PI * 2);
+    clp.fill();
+  }
+  clp.globalAlpha = 1;
+  const closetLaundry = finalizeTexture(clPileCanvas, renderer, true, 1.2, 1.5);
+
   return {
     woodCounter,
     woodBump,
@@ -744,6 +1119,19 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
     graveMire,
     marketFloor,
     marketSpill,
+    amusementBrick,
+    amusementSyrup,
+    f1Asphalt,
+    iceSurface,
+    iceSlush,
+    jungleDirt,
+    jungleMud,
+    oldhouseTatami,
+    oldhouseMire,
+    ofuroFloor,
+    ofuroSteamPool,
+    closetWood,
+    closetLaundry,
     dispose: () => {
       woodCounter.dispose();
       woodBump.dispose();
@@ -770,6 +1158,19 @@ export function createProceduralTextures(renderer: THREE.WebGLRenderer): Procedu
       graveMire.dispose();
       marketFloor.dispose();
       marketSpill.dispose();
+      amusementBrick.dispose();
+      amusementSyrup.dispose();
+      f1Asphalt.dispose();
+      iceSurface.dispose();
+      iceSlush.dispose();
+      jungleDirt.dispose();
+      jungleMud.dispose();
+      oldhouseTatami.dispose();
+      oldhouseMire.dispose();
+      ofuroFloor.dispose();
+      ofuroSteamPool.dispose();
+      closetWood.dispose();
+      closetLaundry.dispose();
     },
   };
 }
